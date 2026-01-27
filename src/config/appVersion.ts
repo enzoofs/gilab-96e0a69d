@@ -2,16 +2,16 @@
 // Atualizar aqui a cada release
 
 export const APP_NAME = "SGI Metrologia";
-export const APP_VERSION = "1.5.4";
+export const APP_VERSION = "1.5.5";
 export const BUILD_DATE = "2026-01-27";
 
 // Changelog das últimas versões (máximo 5 itens)
 export const CHANGELOG = [
+  "1.5.5 - Correção: tipos de instrumento agora vinculam corretamente na importação; nova página 'Mapa por Local' com impressão",
   "1.5.4 - Modal Registrar Manutenção padronizado; páginas de detalhes para Manutenções e Calibrações",
   "1.5.3 - Manutenções vinculadas ao status: ao colocar instrumento em manutenção, exige registro com descrição e aparece na aba Manutenções",
   "1.5.2 - Tabela de calibrações atualizada: exibe Erro/Incerteza/EMA/Resultado e Data de Vencimento com filtros",
   "1.5.1 - Import de calibrações aceita datavencimento da planilha, laboratório/certificado opcionais",
-  "1.5.0 - Importação de calibrações via planilha com cálculo automático de vencimento e conformidade",
 ];
 
 // Helper para exibir versão formatada
