@@ -6,14 +6,27 @@ export type UserRole = 'admin' | 'operador' | 'espectador';
 // Status do instrumento (atualizado)
 export type InstrumentStatus = 'disponivel' | 'em_uso' | 'calibracao' | 'manutencao' | 'inativo';
 
-// Tipo de instrumento
-export type InstrumentType = 'dimensional' | 'massa' | 'pressao' | 'temperatura' | 'torque' | 'eletrico' | 'outro';
+// Categoria de instrumento (usado para agrupamento visual)
+export type InstrumentCategory = 'dimensional' | 'massa' | 'pressao' | 'temperatura' | 'torque' | 'eletrico' | 'outro';
 
 // Tecnologia do instrumento
 export type InstrumentTechnology = 'analogico' | 'digital';
 
 // Unidades de medição
 export type MeasurementUnit = 'mm' | 'cm' | 'm' | 'kg' | 'g' | 'bar' | 'psi' | '°C' | '°F' | 'N' | 'Nm' | 'V' | 'A' | 'Ω' | 'outro';
+
+// ============= TIPOS DE INSTRUMENTO (CADASTRO COM PERIODICIDADE) =============
+
+export interface InstrumentType {
+  id: string;
+  nome: string;
+  categoria: InstrumentCategory;
+  periodicidadeCalibracaoMeses: number;
+  descricao?: string;
+  ativo: boolean;
+  dataCriacao: string;
+  dataAtualizacao: string;
+}
 
 // Resultado de calibração (conformidade metrológica)
 export type CalibrationResult = 'conforme' | 'nao_conforme';
@@ -118,7 +131,8 @@ export interface Instrument {
   faixa?: string; // Ex: "0-150 mm" - campo texto livre
   resolucao?: string;
   classeExatidao?: string;
-  tipo: InstrumentType;
+  tipoInstrumentoId: string; // Referência ao tipo de instrumento (com periodicidade)
+  categoria?: InstrumentCategory; // Campo legado para compatibilidade
   tecnologia?: InstrumentTechnology; // analogico | digital
   localAtualId?: string; // Referência ao local atual
   localizacao?: string;
@@ -127,7 +141,7 @@ export interface Instrument {
   dataAquisicao?: string;
   valorAquisicao?: number;
   requerCalibracao: boolean;
-  periodicidadeMeses?: number;
+  periodicidadeMeses?: number; // Campo legado - usar tipo.periodicidadeCalibracaoMeses
   laboratorioPreferencial?: string;
   fotoBase64?: string;
   manualBase64?: string;
@@ -246,6 +260,7 @@ export interface BackupData {
   logs: LogEntry[];
   locais: Location[];
   trocas: Exchange[];
+  tiposInstrumento: InstrumentType[];
   configuracoes: AppConfig;
 }
 

@@ -1,0 +1,335 @@
+import { useState, useMemo } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
+import { getInstrumentTypes, addInstrumentType, updateInstrumentType, generateId, addLog } from '@/lib/storage';
+import { markBackupOutdated } from '@/lib/backupStatus';
+import type { InstrumentType, InstrumentCategory } from '@/types';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import { Textarea } from '@/components/ui/textarea';
+import { toast } from 'sonner';
+import { Plus, Pencil, Ruler, AlertCircle } from 'lucide-react';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+
+const CATEGORIES: { value: InstrumentCategory; label: string }[] = [
+  { value: 'dimensional', label: 'Dimensional' },
+  { value: 'massa', label: 'Massa' },
+  { value: 'pressao', label: 'Pressão' },
+  { value: 'temperatura', label: 'Temperatura' },
+  { value: 'torque', label: 'Torque' },
+  { value: 'eletrico', label: 'Elétrico' },
+  { value: 'outro', label: 'Outro' },
+];
+
+export default function InstrumentTypesPage() {
+  const { user } = useAuth();
+  const [types, setTypes] = useState<InstrumentType[]>(getInstrumentTypes());
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editingType, setEditingType] = useState<InstrumentType | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterCategoria, setFilterCategoria] = useState<string>('all');
+
+  // Form state
+  const [formData, setFormData] = useState({
+    nome: '',
+    categoria: 'dimensional' as InstrumentCategory,
+    periodicidadeCalibracaoMeses: 12,
+    descricao: '',
+  });
+
+  const canEdit = user?.perfil === 'admin' || user?.perfil === 'operador';
+
+  const filteredTypes = useMemo(() => {
+    return types
+      .filter(t => t.ativo)
+      .filter(type => {
+        const matchCategoria = filterCategoria === 'all' || type.categoria === filterCategoria;
+        const matchSearch = !searchTerm || 
+          type.nome.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          (type.descricao && type.descricao.toLowerCase().includes(searchTerm.toLowerCase()));
+        return matchCategoria && matchSearch;
+      });
+  }, [types, filterCategoria, searchTerm]);
+
+  const refreshTypes = () => {
+    setTypes(getInstrumentTypes());
+  };
+
+  const resetForm = () => {
+    setFormData({
+      nome: '',
+      categoria: 'dimensional',
+      periodicidadeCalibracaoMeses: 12,
+      descricao: '',
+    });
+  };
+
+  const openCreateDialog = () => {
+    setEditingType(null);
+    resetForm();
+    setIsDialogOpen(true);
+  };
+
+  const openEditDialog = (type: InstrumentType) => {
+    setEditingType(type);
+    setFormData({
+      nome: type.nome,
+      categoria: type.categoria,
+      periodicidadeCalibracaoMeses: type.periodicidadeCalibracaoMeses,
+      descricao: type.descricao || '',
+    });
+    setIsDialogOpen(true);
+  };
+
+  const handleSubmit = () => {
+    if (!formData.nome.trim()) {
+      toast.error('Nome é obrigatório');
+      return;
+    }
+    if (formData.periodicidadeCalibracaoMeses < 1) {
+      toast.error('Periodicidade deve ser maior que zero');
+      return;
+    }
+
+    const now = new Date().toISOString();
+
+    if (editingType) {
+      updateInstrumentType(editingType.id, {
+        nome: formData.nome.trim(),
+        categoria: formData.categoria,
+        periodicidadeCalibracaoMeses: formData.periodicidadeCalibracaoMeses,
+        descricao: formData.descricao.trim() || undefined,
+      });
+      addLog('configuracao_alterada', `Tipo de instrumento "${formData.nome}" editado`, user?.nome || '', user?.id || '');
+      markBackupOutdated();
+      toast.success('Tipo atualizado com sucesso!');
+    } else {
+      // Verificar duplicidade de nome
+      const existingType = types.find(t => t.nome.toLowerCase() === formData.nome.trim().toLowerCase() && t.ativo);
+      if (existingType) {
+        toast.error('Já existe um tipo com este nome');
+        return;
+      }
+
+      const newType: InstrumentType = {
+        id: generateId(),
+        nome: formData.nome.trim(),
+        categoria: formData.categoria,
+        periodicidadeCalibracaoMeses: formData.periodicidadeCalibracaoMeses,
+        descricao: formData.descricao.trim() || undefined,
+        ativo: true,
+        dataCriacao: now,
+        dataAtualizacao: now,
+      };
+      addInstrumentType(newType);
+      addLog('configuracao_alterada', `Tipo de instrumento "${formData.nome}" criado com periodicidade de ${formData.periodicidadeCalibracaoMeses} meses`, user?.nome || '', user?.id || '');
+      markBackupOutdated();
+      toast.success('Tipo criado com sucesso!');
+    }
+
+    setIsDialogOpen(false);
+    refreshTypes();
+  };
+
+  const getCategoryLabel = (categoria: InstrumentCategory) => {
+    return CATEGORIES.find(c => c.value === categoria)?.label || categoria;
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold">Tipos de Instrumento</h1>
+          <p className="text-muted-foreground">Defina tipos com periodicidade de calibração</p>
+        </div>
+        {canEdit && (
+          <Button onClick={openCreateDialog}>
+            <Plus className="w-4 h-4 mr-2" />
+            Novo Tipo
+          </Button>
+        )}
+      </div>
+
+      {/* Info Alert */}
+      <Alert>
+        <AlertCircle className="h-4 w-4" />
+        <AlertDescription>
+          A periodicidade definida aqui será usada para calcular automaticamente a data de vencimento das calibrações.
+        </AlertDescription>
+      </Alert>
+
+      {/* Filters */}
+      <div className="card-industrial p-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <Label className="text-xs text-muted-foreground">Buscar</Label>
+            <Input
+              placeholder="Nome ou descrição..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
+          <div>
+            <Label className="text-xs text-muted-foreground">Categoria</Label>
+            <Select value={filterCategoria} onValueChange={setFilterCategoria}>
+              <SelectTrigger>
+                <SelectValue placeholder="Todas" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todas</SelectItem>
+                {CATEGORIES.map(cat => (
+                  <SelectItem key={cat.value} value={cat.value}>
+                    {cat.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+      </div>
+
+      {/* Table */}
+      <div className="card-industrial">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Nome</TableHead>
+              <TableHead>Categoria</TableHead>
+              <TableHead>Periodicidade</TableHead>
+              <TableHead>Descrição</TableHead>
+              <TableHead className="text-right">Ações</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {filteredTypes.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                  <Ruler className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                  Nenhum tipo cadastrado
+                </TableCell>
+              </TableRow>
+            ) : (
+              filteredTypes.map((type) => (
+                <TableRow key={type.id}>
+                  <TableCell className="font-medium">{type.nome}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline">
+                      {getCategoryLabel(type.categoria)}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <span className="font-mono text-primary font-medium">
+                      {type.periodicidadeCalibracaoMeses} meses
+                    </span>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground max-w-[200px] truncate">
+                    {type.descricao || '-'}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {canEdit && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openEditDialog(type)}
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
+
+      {/* Create/Edit Dialog */}
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {editingType ? 'Editar Tipo de Instrumento' : 'Novo Tipo de Instrumento'}
+            </DialogTitle>
+            <DialogDescription>
+              {editingType 
+                ? 'Atualize as informações do tipo. Alterações na periodicidade não afetam calibrações já registradas.'
+                : 'Cadastre um novo tipo com sua periodicidade de calibração'
+              }
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="nome">Nome do Tipo *</Label>
+              <Input
+                id="nome"
+                value={formData.nome}
+                onChange={(e) => setFormData(prev => ({ ...prev, nome: e.target.value }))}
+                placeholder="Ex: Paquímetro Digital"
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="categoria">Categoria</Label>
+              <Select
+                value={formData.categoria}
+                onValueChange={(value: InstrumentCategory) => setFormData(prev => ({ ...prev, categoria: value }))}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CATEGORIES.map(cat => (
+                    <SelectItem key={cat.value} value={cat.value}>
+                      {cat.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <Label htmlFor="periodicidade">Periodicidade de Calibração (meses) *</Label>
+              <Input
+                id="periodicidade"
+                type="number"
+                min={1}
+                max={120}
+                value={formData.periodicidadeCalibracaoMeses}
+                onChange={(e) => setFormData(prev => ({ ...prev, periodicidadeCalibracaoMeses: parseInt(e.target.value) || 12 }))}
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                Ex: 12 para calibração anual, 6 para semestral
+              </p>
+            </div>
+
+            <div>
+              <Label htmlFor="descricao">Descrição</Label>
+              <Textarea
+                id="descricao"
+                value={formData.descricao}
+                onChange={(e) => setFormData(prev => ({ ...prev, descricao: e.target.value }))}
+                placeholder="Descrição opcional do tipo..."
+                rows={2}
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
+              Cancelar
+            </Button>
+            <Button onClick={handleSubmit}>
+              {editingType ? 'Salvar' : 'Criar Tipo'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

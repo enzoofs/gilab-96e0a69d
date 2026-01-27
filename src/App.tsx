@@ -19,6 +19,7 @@ import InstrumentDetailPage from "@/pages/InstrumentDetail";
 import LocationsPage from "@/pages/Locations";
 import ExchangesPage from "@/pages/Exchanges";
 import CalibrationsPage from "@/pages/Calibrations";
+import InstrumentTypesPage from "@/pages/InstrumentTypes";
 import ForcePasswordChangeDialog from "@/components/auth/ForcePasswordChangeDialog";
 import { canPerformExchange } from "@/lib/auth";
 
@@ -124,6 +125,8 @@ function AppRoutes() {
       <Route path="/instrumentos/:id" element={<ProtectedRoute><InstrumentDetailPage /></ProtectedRoute>} />
       {/* Locais - operator only */}
       <Route path="/locais" element={<ProtectedRoute operatorOnly><LocationsPage /></ProtectedRoute>} />
+      {/* Tipos de Instrumento - operator only */}
+      <Route path="/tipos-instrumento" element={<ProtectedRoute operatorOnly><InstrumentTypesPage /></ProtectedRoute>} />
       {/* Trocas - operator only */}
       <Route path="/trocas" element={<ProtectedRoute operatorOnly><ExchangesPage /></ProtectedRoute>} />
       {/* Calibrações */}
