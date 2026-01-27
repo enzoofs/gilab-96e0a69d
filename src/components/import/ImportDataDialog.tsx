@@ -18,11 +18,12 @@ import {
   getLocationByNameAndType,
   downloadBackup,
   addCalibration,
-  getInstruments
+  getInstruments,
+  getInstrumentTypes
 } from '@/lib/storage';
 import { markBackupOutdated } from '@/lib/backupStatus';
 import { calculateConformity } from '@/lib/calibration';
-import type { Instrument, InstrumentCategory, InstrumentStatus, MeasurementUnit, Location, LocationType, InstrumentTechnology, Calibration, CalibrationResult } from '@/types';
+import type { Instrument, InstrumentCategory, InstrumentStatus, MeasurementUnit, Location, LocationType, InstrumentTechnology, Calibration, CalibrationResult, InstrumentType } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 
@@ -47,6 +48,9 @@ interface ParsedInstrument {
   codigo: string;
   descricao: string;
   tipo: string;
+  tipoId?: string;            // ID do tipo encontrado
+  tipoNome?: string;          // Nome do tipo vinculado
+  tipoMatchWarning?: string;  // Aviso se tipo não encontrado
   status: string;
   local: string;
   faixa?: string;
@@ -59,6 +63,57 @@ interface ParsedInstrument {
   isDuplicate: boolean;
   localExists: boolean;
   rowNumber: number;
+}
+
+/**
+ * Normaliza texto para matching robusto de tipos
+ * - Remove acentos
+ * - Trim e lowercase
+ * - Colapsa múltiplos espaços
+ * - Normaliza hífens/travessões para "-"
+ * - Remove pontuação não essencial
+ */
+function normalizeForMatch(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "") // Remove acentos
+    .replace(/[–—―]/g, "-") // Normaliza travessões para hífen
+    .replace(/[.,;:!?'"()[\]{}]/g, "") // Remove pontuação
+    .replace(/\s+/g, " ") // Colapsa múltiplos espaços
+    .trim();
+}
+
+/**
+ * Cria índice de tipos por chave normalizada
+ */
+function createTypeIndex(types: InstrumentType[]): Map<string, { id: string; nome: string }> {
+  const index = new Map<string, { id: string; nome: string }>();
+  for (const type of types) {
+    const key = normalizeForMatch(type.nome);
+    index.set(key, { id: type.id, nome: type.nome });
+  }
+  return index;
+}
+
+/**
+ * Tenta encontrar tipo por match parcial (contains)
+ * Retorna apenas se houver exatamente 1 candidato
+ */
+function findTypeByPartialMatch(
+  normalizedInput: string, 
+  typeIndex: Map<string, { id: string; nome: string }>
+): { id: string; nome: string } | null {
+  const candidates: { id: string; nome: string }[] = [];
+  
+  for (const [key, type] of typeIndex) {
+    if (key.includes(normalizedInput) || normalizedInput.includes(key)) {
+      candidates.push(type);
+    }
+  }
+  
+  // Retorna apenas se houver exatamente 1 candidato (não ambíguo)
+  return candidates.length === 1 ? candidates[0] : null;
 }
 
 interface ImportResult {
@@ -188,6 +243,8 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
     }
     
     const existingLocations = getLocations();
+    const instrumentTypes = getInstrumentTypes().filter(t => t.ativo);
+    const typeIndex = createTypeIndex(instrumentTypes);
     const parsed: ParsedInstrument[] = [];
     const seenCodes = new Set<string>();
     
@@ -198,7 +255,7 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
       
       if (!codigo && !descricao) continue;
       
-      const tipo = tipoIndex !== -1 ? String(row[tipoIndex] || 'outro').toLowerCase().trim() : 'outro';
+      const tipoRaw = tipoIndex !== -1 ? String(row[tipoIndex] || '').trim() : '';
       const status = statusIndex !== -1 ? String(row[statusIndex] || 'disponivel').toLowerCase().trim() : 'disponivel';
       const local = localIndex !== -1 ? String(row[localIndex] || '').trim() : '';
       const faixa = faixaIndex !== -1 ? String(row[faixaIndex] || '').trim() : undefined;
@@ -206,6 +263,34 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
       const tecnologia = tecnologiaIndex !== -1 ? String(row[tecnologiaIndex] || '').toLowerCase().trim() : undefined;
       const fabricante = fabricanteIndex !== -1 ? String(row[fabricanteIndex] || '').trim() : undefined;
       const observacoes = observacoesIndex !== -1 ? String(row[observacoesIndex] || '').trim() : undefined;
+      
+      // Match tipo by name (normalized) com fallback para match parcial
+      let tipoId: string | undefined;
+      let tipoNome: string | undefined;
+      let tipoMatchWarning: string | undefined;
+      
+      if (tipoRaw) {
+        const normalizedTipo = normalizeForMatch(tipoRaw);
+        
+        // 1) Tentar match exato por chave normalizada
+        const exactMatch = typeIndex.get(normalizedTipo);
+        
+        if (exactMatch) {
+          tipoId = exactMatch.id;
+          tipoNome = exactMatch.nome;
+        } else {
+          // 2) Tentar match parcial (apenas se não ambíguo)
+          const partialMatch = findTypeByPartialMatch(normalizedTipo, typeIndex);
+          
+          if (partialMatch) {
+            tipoId = partialMatch.id;
+            tipoNome = partialMatch.nome;
+          } else {
+            // 3) Tipo não encontrado
+            tipoMatchWarning = `Tipo não encontrado: "${tipoRaw}"`;
+          }
+        }
+      }
       
       const isDuplicateInSheet = seenCodes.has(codigo.toLowerCase());
       seenCodes.add(codigo.toLowerCase());
@@ -240,7 +325,10 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
       parsed.push({
         codigo,
         descricao,
-        tipo,
+        tipo: tipoRaw || 'outro',
+        tipoId,
+        tipoNome,
+        tipoMatchWarning,
         status,
         local,
         faixa,
@@ -387,6 +475,8 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
     });
     
     const instrumentsToSave: Instrument[] = [];
+    let linkedTypesCount = 0;
+    let failedTypesCount = 0;
     
     for (const item of validInstruments) {
       // Find location ID
@@ -403,10 +493,11 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
         }
       }
       
-      // Normalize category
+      // Normalize category (fallback if no type matched)
       let categoria: InstrumentCategory = 'outro';
-      if (VALID_CATEGORIES.includes(item.tipo as InstrumentCategory)) {
-        categoria = item.tipo as InstrumentCategory;
+      const tipoLower = item.tipo.toLowerCase();
+      if (VALID_CATEGORIES.includes(tipoLower as InstrumentCategory)) {
+        categoria = tipoLower as InstrumentCategory;
       }
       
       // Normalize status
@@ -428,17 +519,24 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
         tecnologia = 'digital';
       }
       
+      // Track type linking results
+      if (item.tipoId) {
+        linkedTypesCount++;
+      } else if (item.tipo && item.tipo !== 'outro') {
+        failedTypesCount++;
+      }
+      
       const instrument: Instrument = {
         id: generateId(),
         tag: item.codigo,
         nome: item.descricao,
-        tipoInstrumentoId: '', // Will need to be set after type creation
+        tipoInstrumentoId: item.tipoId || '', // Link to matched type or empty
         categoria,
         status,
         fabricante: item.fabricante || '',
         unidadeMedicao: (item.unidade as MeasurementUnit) || 'outro',
         localAtualId: localId,
-        requerCalibracao: false,
+        requerCalibracao: !!item.tipoId, // If type matched, assume it has calibration requirements
         faixa: item.faixa,
         tecnologia,
         observacoes: item.observacoes,
@@ -452,10 +550,13 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
     // 3. Save all instruments in batch
     const saveResult = addInstrumentsBatch(instrumentsToSave);
     
-    // Log each instrument creation
-    instrumentsToSave.forEach(instrument => {
-      addLog('instrumento_criado', `Instrumento "${instrument.tag}" criado via importação`, user.nome, user.id, instrument.id);
-    });
+    // Log import summary
+    addLog(
+      'instrumentos_importados',
+      `Importou ${saveResult.saved} instrumento(s) via planilha (${linkedTypesCount} com tipo vinculado, ${failedTypesCount} sem tipo)`,
+      user.nome,
+      user.id
+    );
     
     // Verify persistence
     const finalCount = getInstruments().length;
@@ -747,7 +848,7 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
                         </TableHeader>
                         <TableBody>
                           {parsedInstruments.map((item, index) => (
-                            <TableRow key={index} className={!item.valid ? 'bg-destructive/5' : ''}>
+                            <TableRow key={index} className={!item.valid ? 'bg-destructive/5' : item.tipoMatchWarning ? 'bg-warning/5' : ''}>
                               <TableCell>
                                 {item.valid ? (
                                   <CheckCircle2 className="h-4 w-4 text-green-500" />
@@ -760,7 +861,21 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
                               </TableCell>
                               <TableCell className="font-mono font-medium">{item.codigo}</TableCell>
                               <TableCell className="max-w-[200px] truncate">{item.descricao}</TableCell>
-                              <TableCell>{item.tipo}</TableCell>
+                              <TableCell>
+                                <div className="flex flex-col gap-0.5">
+                                  <span className="text-xs">{item.tipo || '-'}</span>
+                                  {item.tipoId && item.tipoNome && (
+                                    <Badge variant="outline" className="text-[10px] w-fit text-green-600 border-green-500/30">
+                                      ✓ {item.tipoNome}
+                                    </Badge>
+                                  )}
+                                  {item.tipoMatchWarning && (
+                                    <Badge variant="outline" className="text-[10px] w-fit text-amber-600 border-amber-500/30">
+                                      ⚠ Sem vínculo
+                                    </Badge>
+                                  )}
+                                </div>
+                              </TableCell>
                               <TableCell>{item.local || '-'}</TableCell>
                               <TableCell className="text-destructive text-xs max-w-[150px] truncate">
                                 {item.error}
