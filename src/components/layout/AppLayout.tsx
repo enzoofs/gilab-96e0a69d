@@ -4,7 +4,7 @@ import { useBackup } from '@/contexts/BackupContext';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { Gauge, Package, Calendar, ArrowLeftRight, Wrench, Users, FileText, Settings, LogOut, Menu, MapPin, Ruler, ClipboardList } from 'lucide-react';
+import { Gauge, Package, Calendar, ArrowLeftRight, Wrench, Users, FileText, Settings, LogOut, Menu, MapPin, Ruler, ClipboardList, Calculator } from 'lucide-react';
 import LogoutConfirmDialog from '@/components/LogoutConfirmDialog';
 import { APP_NAME, getVersionString } from '@/config/appVersion';
 import type { UserRole } from '@/types';
@@ -58,6 +58,11 @@ const navItems: NavItem[] = [{
   href: '/relatorios/por-local',
   label: 'Mapa por Local',
   icon: ClipboardList,
+  roles: ['admin', 'operador']
+}, {
+  href: '/contagem',
+  label: 'Contagem',
+  icon: Calculator,
   roles: ['admin', 'operador']
 }];
 const adminItems: NavItem[] = [{

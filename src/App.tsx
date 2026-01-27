@@ -24,6 +24,7 @@ import MaintenancesPage from "@/pages/Maintenances";
 import MaintenanceDetailPage from "@/pages/MaintenanceDetail";
 import InstrumentTypesPage from "@/pages/InstrumentTypes";
 import InstrumentsByLocationPage from "@/pages/InstrumentsByLocation";
+import InstrumentCountPage from "@/pages/InstrumentCount";
 import ForcePasswordChangeDialog from "@/components/auth/ForcePasswordChangeDialog";
 import { canPerformExchange } from "@/lib/auth";
 const queryClient = new QueryClient();
@@ -140,6 +141,7 @@ function AppRoutes() {
       <Route path="/manutencoes/:id" element={<ProtectedRoute operatorOnly><MaintenanceDetailPage /></ProtectedRoute>} />
       {/* Relatórios */}
       <Route path="/relatorios/por-local" element={<ProtectedRoute operatorOnly><InstrumentsByLocationPage /></ProtectedRoute>} />
+      <Route path="/contagem" element={<ProtectedRoute operatorOnly><InstrumentCountPage /></ProtectedRoute>} />
       {/* Placeholder routes */}
       <Route path="/logs" element={<ProtectedRoute adminOnly><div className="p-4"><h1 className="text-2xl font-bold">Logs</h1><p className="text-muted-foreground">Em desenvolvimento...</p></div></ProtectedRoute>} />
       <Route path="/logs" element={<ProtectedRoute adminOnly><div className="p-4"><h1 className="text-2xl font-bold">Logs</h1><p className="text-muted-foreground">Em desenvolvimento...</p></div></ProtectedRoute>} />

@@ -27,6 +27,7 @@ export interface InstrumentType {
   erroMaximoAdmissivel?: number;
   periodicidadeCalibracaoMeses?: number;
   requerCalibracao: boolean;
+  minimoQuantidade?: number;  // Quantidade mínima para alerta de estoque
   descricao?: string;
   ativo: boolean;
   dataCriacao: string;
