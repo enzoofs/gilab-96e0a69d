@@ -39,8 +39,8 @@ interface ParsedInstrumentType {
   rowNumber: number;
 }
 
-const VALID_CATEGORIES: InstrumentCategory[] = ['dimensional', 'massa', 'pressao', 'temperatura', 'torque', 'eletrico', 'outro'];
-const VALID_UNITS: MeasurementUnit[] = ['mm', 'cm', 'm', 'kg', 'g', 'bar', 'psi', '°C', '°F', 'N', 'Nm', 'V', 'A', 'Ω', 'outro'];
+const VALID_CATEGORIES: InstrumentCategory[] = ['dimensional', 'massa', 'pressao', 'temperatura', 'torque', 'eletrico', 'magnetico', 'outro'];
+const VALID_UNITS: MeasurementUnit[] = ['mm', 'cm', 'm', 'kg', 'g', 'bar', 'psi', '°C', '°F', 'N', 'Nm', 'V', 'A', 'Ω', 'G', 'outro'];
 
 // Normalize column names for matching
 function normalizeColumnName(name: string): string {
@@ -80,8 +80,11 @@ function findColumnIndex(headers: string[], possibleNames: string[]): number {
   return -1;
 }
 
-// Determine category from unit of measurement
+// Determine category from unit of measurement (case-sensitive for G=Gauss vs g=gram)
 function inferCategory(unidade: string): InstrumentCategory {
+  // Check for Gauss first (uppercase G)
+  if (unidade === 'G' || unidade.toLowerCase() === 'gauss') return 'magnetico';
+  
   const u = unidade.toLowerCase();
   if (['mm', 'cm', 'm'].includes(u)) return 'dimensional';
   if (['kg', 'g'].includes(u)) return 'massa';
@@ -299,12 +302,19 @@ export default function ImportInstrumentTypesDialog({ open, onOpenChange, onSucc
       // Infer category from unit
       const categoria = inferCategory(item.unidadeMedicao);
       
-      // Normalize unit
+      // Normalize unit (case-sensitive for G=Gauss)
       let unidade: MeasurementUnit = 'outro';
-      const unidadeLower = item.unidadeMedicao.toLowerCase();
-      const matchedUnit = VALID_UNITS.find(u => u.toLowerCase() === unidadeLower);
-      if (matchedUnit) {
-        unidade = matchedUnit;
+      const unidadeTrimmed = item.unidadeMedicao.trim();
+      
+      // Exact match first for case-sensitive units like G (Gauss) vs g (gram)
+      if (unidadeTrimmed === 'G') {
+        unidade = 'G';
+      } else {
+        const unidadeLower = unidadeTrimmed.toLowerCase();
+        const matchedUnit = VALID_UNITS.find(u => u.toLowerCase() === unidadeLower && u !== 'G');
+        if (matchedUnit) {
+          unidade = matchedUnit;
+        }
       }
       
       const newType: InstrumentType = {

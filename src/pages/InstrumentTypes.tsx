@@ -24,6 +24,7 @@ const CATEGORIES: { value: InstrumentCategory; label: string }[] = [
   { value: 'temperatura', label: 'Temperatura' },
   { value: 'torque', label: 'Torque' },
   { value: 'eletrico', label: 'Elétrico' },
+  { value: 'magnetico', label: 'Magnético' },
   { value: 'outro', label: 'Outro' },
 ];
 
@@ -42,6 +43,7 @@ const UNITS: { value: MeasurementUnit; label: string }[] = [
   { value: 'V', label: 'V' },
   { value: 'A', label: 'A' },
   { value: 'Ω', label: 'Ω' },
+  { value: 'G', label: 'G (Gauss)' },
   { value: 'outro', label: 'Outro' },
 ];
 
@@ -324,8 +326,8 @@ export default function InstrumentTypesPage() {
 
       {/* Create/Edit Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
+        <DialogContent className="max-w-md max-h-[85vh] flex flex-col p-0">
+          <DialogHeader className="px-6 pt-6 pb-2">
             <DialogTitle>
               {editingType ? 'Editar Tipo de Instrumento' : 'Novo Tipo de Instrumento'}
             </DialogTitle>
@@ -337,7 +339,7 @@ export default function InstrumentTypesPage() {
             </DialogDescription>
           </DialogHeader>
           
-          <div className="space-y-4">
+          <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
             <div>
               <Label htmlFor="nome">Nome do Tipo *</Label>
               <Input
@@ -459,7 +461,7 @@ export default function InstrumentTypesPage() {
             </div>
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="sticky bottom-0 bg-background border-t px-6 py-4">
             <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
               Cancelar
             </Button>

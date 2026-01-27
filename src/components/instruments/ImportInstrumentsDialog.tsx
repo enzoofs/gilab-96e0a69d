@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Upload, FileSpreadsheet, AlertCircle, CheckCircle2, X } from 'lucide-react';
-import { getInstrumentByTag, addInstrument, generateId, getLocations, addLog } from '@/lib/storage';
+import { getInstrumentByTag, addInstrument, generateId, getLocations, addLog, getInstrumentTypes } from '@/lib/storage';
 import { markBackupOutdated } from '@/lib/backupStatus';
 import type { Instrument, InstrumentCategory, InstrumentStatus, MeasurementUnit } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
@@ -23,6 +23,8 @@ interface ParsedInstrument {
   tag: string;
   nome: string;
   tipo: string;
+  tipoId?: string; // ID do tipo de instrumento encontrado
+  tipoMatchWarning?: string; // Aviso se tipo não encontrado
   status: string;
   fabricante?: string;
   local?: string;
@@ -32,8 +34,18 @@ interface ParsedInstrument {
   isDuplicate: boolean;
 }
 
-const VALID_CATEGORIES: InstrumentCategory[] = ['dimensional', 'massa', 'pressao', 'temperatura', 'torque', 'eletrico', 'outro'];
+const VALID_CATEGORIES: InstrumentCategory[] = ['dimensional', 'massa', 'pressao', 'temperatura', 'torque', 'eletrico', 'magnetico', 'outro'];
 const VALID_STATUSES: InstrumentStatus[] = ['disponivel', 'em_uso', 'calibracao', 'manutencao', 'inativo'];
+
+// Normalize text for matching (remove accents, trim, lowercase, collapse spaces)
+function normalizeForMatch(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "") // Remove accents
+    .replace(/\s+/g, " ") // Collapse multiple spaces
+    .trim();
+}
 
 export default function ImportInstrumentsDialog({ open, onOpenChange, onSuccess }: ImportInstrumentsDialogProps) {
   const { user } = useAuth();
@@ -89,6 +101,7 @@ export default function ImportInstrumentsDialog({ open, onOpenChange, onSuccess 
       }
 
       const locations = getLocations();
+      const instrumentTypes = getInstrumentTypes().filter(t => t.ativo);
       const parsed: ParsedInstrument[] = [];
 
       for (let i = 1; i < jsonData.length; i++) {
@@ -98,11 +111,26 @@ export default function ImportInstrumentsDialog({ open, onOpenChange, onSuccess 
         
         if (!tag && !nome) continue; // Linha vazia
 
-        const tipo = tipoIndex !== -1 ? String(row[tipoIndex] || 'outro').toLowerCase().trim() : 'outro';
+        const tipo = tipoIndex !== -1 ? String(row[tipoIndex] || '').trim() : '';
         const status = statusIndex !== -1 ? String(row[statusIndex] || 'disponivel').toLowerCase().trim() : 'disponivel';
         const fabricante = fabricanteIndex !== -1 ? String(row[fabricanteIndex] || '').trim() : undefined;
         const local = localIndex !== -1 ? String(row[localIndex] || '').trim() : undefined;
         const unidade = unidadeIndex !== -1 ? String(row[unidadeIndex] || '').trim() : undefined;
+
+        // Match tipo by name (normalized)
+        let tipoId: string | undefined;
+        let tipoMatchWarning: string | undefined;
+        
+        if (tipo) {
+          const normalizedTipo = normalizeForMatch(tipo);
+          const matchedType = instrumentTypes.find(t => normalizeForMatch(t.nome) === normalizedTipo);
+          
+          if (matchedType) {
+            tipoId = matchedType.id;
+          } else {
+            tipoMatchWarning = `Tipo não encontrado: "${tipo}" → aplicado "outro"`;
+          }
+        }
 
         const isDuplicate = !!getInstrumentByTag(tag);
         let valid = true;
@@ -122,7 +150,9 @@ export default function ImportInstrumentsDialog({ open, onOpenChange, onSuccess 
         parsed.push({
           tag,
           nome,
-          tipo,
+          tipo: tipo || 'outro',
+          tipoId,
+          tipoMatchWarning,
           status,
           fabricante,
           local,
@@ -157,6 +187,7 @@ export default function ImportInstrumentsDialog({ open, onOpenChange, onSuccess 
     setIsLoading(true);
     const locations = getLocations();
     let imported = 0;
+    const typeWarnings: string[] = [];
 
     for (const item of validItems) {
       // Encontrar local pelo nome
@@ -164,10 +195,11 @@ export default function ImportInstrumentsDialog({ open, onOpenChange, onSuccess 
         l.nome.toLowerCase() === item.local?.toLowerCase()
       );
 
-      // Normalizar categoria
+      // Normalizar categoria (fallback if no type matched)
       let categoria: InstrumentCategory = 'outro';
-      if (VALID_CATEGORIES.includes(item.tipo as InstrumentCategory)) {
-        categoria = item.tipo as InstrumentCategory;
+      const tipoLower = item.tipo.toLowerCase();
+      if (VALID_CATEGORIES.includes(tipoLower as InstrumentCategory)) {
+        categoria = tipoLower as InstrumentCategory;
       }
 
       // Normalizar status
@@ -176,18 +208,23 @@ export default function ImportInstrumentsDialog({ open, onOpenChange, onSuccess 
         status = item.status as InstrumentStatus;
       }
 
+      // Track type warnings
+      if (item.tipoMatchWarning) {
+        typeWarnings.push(item.tipoMatchWarning);
+      }
+
       const now = new Date().toISOString();
       const instrument: Instrument = {
         id: generateId(),
         tag: item.tag,
         nome: item.nome,
-        tipoInstrumentoId: '', // Will need to be set after type creation
+        tipoInstrumentoId: item.tipoId || '', // Link to matched type or empty
         categoria,
         status,
         fabricante: item.fabricante || '',
         unidadeMedicao: (item.unidade as MeasurementUnit) || 'outro',
         localAtualId: location?.id,
-        requerCalibracao: false,
+        requerCalibracao: !!item.tipoId, // If type matched, assume it has calibration requirements
         dataCriacao: now,
         dataAtualizacao: now,
       };
@@ -198,7 +235,7 @@ export default function ImportInstrumentsDialog({ open, onOpenChange, onSuccess 
 
     // Log e backup
     addLog(
-      'instrumento_criado',
+      'instrumentos_importados',
       `Importou ${imported} instrumento(s) via planilha`,
       user.nome,
       user.id
@@ -206,7 +243,18 @@ export default function ImportInstrumentsDialog({ open, onOpenChange, onSuccess 
     markBackupOutdated();
 
     setIsLoading(false);
-    toast.success(`${imported} instrumento(s) importado(s) com sucesso!`);
+    
+    // Show result with type warnings
+    if (typeWarnings.length > 0) {
+      const uniqueWarnings = [...new Set(typeWarnings)];
+      toast.warning(`${imported} instrumento(s) importado(s). ${uniqueWarnings.length} tipo(s) não encontrado(s).`, {
+        description: uniqueWarnings.slice(0, 3).join('\n'),
+        duration: 8000,
+      });
+    } else {
+      toast.success(`${imported} instrumento(s) importado(s) com sucesso!`);
+    }
+    
     resetState();
     onOpenChange(false);
     onSuccess();
@@ -303,7 +351,7 @@ export default function ImportInstrumentsDialog({ open, onOpenChange, onSuccess 
                   </TableHeader>
                   <TableBody>
                     {parsedData.map((item, index) => (
-                      <TableRow key={index} className={!item.valid ? 'bg-destructive/5' : ''}>
+                      <TableRow key={index} className={!item.valid ? 'bg-destructive/5' : item.tipoMatchWarning ? 'bg-warning/5' : ''}>
                         <TableCell>
                           {item.valid ? (
                             <CheckCircle2 className="h-4 w-4 text-success" />
@@ -313,7 +361,19 @@ export default function ImportInstrumentsDialog({ open, onOpenChange, onSuccess 
                         </TableCell>
                         <TableCell className="font-mono">{item.tag}</TableCell>
                         <TableCell>{item.nome}</TableCell>
-                        <TableCell>{item.tipo}</TableCell>
+                        <TableCell>
+                          <div className="flex flex-col">
+                            <span>{item.tipo}</span>
+                            {item.tipoId && (
+                              <Badge variant="outline" className="text-[10px] w-fit text-success border-success/30">
+                                Vinculado
+                              </Badge>
+                            )}
+                            {item.tipoMatchWarning && (
+                              <span className="text-[10px] text-warning">→ outro</span>
+                            )}
+                          </div>
+                        </TableCell>
                         <TableCell>{item.status}</TableCell>
                         <TableCell className="text-destructive text-xs">{item.error}</TableCell>
                       </TableRow>
