@@ -39,11 +39,14 @@ export type CalibrationResult = 'conforme' | 'nao_conforme';
 // Status da calibração do instrumento
 export type CalibrationStatus = 'valida' | 'vence_em_breve' | 'vencida' | 'nao_conforme' | 'sem_calibracao';
 
-// Tipo de manutenção
+// Tipo de manutenção (legado)
 export type MaintenanceType = 'preventiva' | 'corretiva' | 'revisao' | 'ajuste';
 
-// Status pós-manutenção
+// Status pós-manutenção (legado)
 export type MaintenanceStatus = 'liberado' | 'nova_intervencao' | 'descartado';
+
+// Status da manutenção (novo fluxo)
+export type MaintenanceRecordStatus = 'aberta' | 'fechada';
 
 // Condições de devolução
 export type ReturnCondition = 'perfeito' | 'com_ressalvas' | 'necessita_manutencao';
@@ -78,6 +81,7 @@ export type LogAction =
   | 'movimentacao_editada'
   | 'manutencao_registrada'
   | 'manutencao_editada'
+  | 'manutencao_encerrada'
   | 'usuario_criado'
   | 'usuario_editado'
   | 'usuario_desativado'
@@ -194,6 +198,7 @@ export interface Movement {
   dataCriacao: string;
 }
 
+// Interface Maintenance (legado - manter compatibilidade)
 export interface Maintenance {
   id: string;
   instrumentoId: string;
@@ -209,6 +214,24 @@ export interface Maintenance {
   observacoes?: string;
   usuarioId: string;
   dataCriacao: string;
+}
+
+// Nova interface de registro de manutenção (fluxo vinculado ao status)
+export interface MaintenanceRecord {
+  id: string;
+  instrumentoId: string;
+  instrumentoCodigo: string;
+  instrumentoDescricao: string;
+  descricao: string;              // OBRIGATÓRIO: descrição do problema/serviço
+  destino?: string;               // Onde foi enviado (oficina, fornecedor, interno)
+  dataEnvio?: string;             // Data de envio (ISO date)
+  dataRetorno?: string;           // Data de retorno (ISO date)
+  statusManutencao: MaintenanceRecordStatus;  // 'aberta' | 'fechada'
+  observacoes?: string;
+  usuarioSistemaId: string;
+  usuarioSistemaNome: string;
+  dataCriacao: string;
+  dataAtualizacao: string;
 }
 
 // Interface de Troca (evento único de movimentação)
@@ -262,6 +285,7 @@ export interface BackupData {
   calibracoes: Calibration[];
   movimentacoes: Movement[];
   manutencoes: Maintenance[];
+  manutencoesRecords?: MaintenanceRecord[];  // Novo fluxo de manutenções
   logs: LogEntry[];
   locais: Location[];
   trocas: Exchange[];

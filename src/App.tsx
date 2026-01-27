@@ -19,6 +19,7 @@ import InstrumentDetailPage from "@/pages/InstrumentDetail";
 import LocationsPage from "@/pages/Locations";
 import ExchangesPage from "@/pages/Exchanges";
 import CalibrationsPage from "@/pages/Calibrations";
+import MaintenancesPage from "@/pages/Maintenances";
 import InstrumentTypesPage from "@/pages/InstrumentTypes";
 import ForcePasswordChangeDialog from "@/components/auth/ForcePasswordChangeDialog";
 import { canPerformExchange } from "@/lib/auth";
@@ -131,8 +132,10 @@ function AppRoutes() {
       <Route path="/trocas" element={<ProtectedRoute operatorOnly><ExchangesPage /></ProtectedRoute>} />
       {/* Calibrações */}
       <Route path="/calibracoes" element={<ProtectedRoute operatorOnly><CalibrationsPage /></ProtectedRoute>} />
+      {/* Manutenções */}
+      <Route path="/manutencoes" element={<ProtectedRoute operatorOnly><MaintenancesPage /></ProtectedRoute>} />
       {/* Placeholder routes */}
-      <Route path="/manutencoes" element={<ProtectedRoute><div className="p-4"><h1 className="text-2xl font-bold">Manutenções</h1><p className="text-muted-foreground">Em desenvolvimento...</p></div></ProtectedRoute>} />
+      <Route path="/logs" element={<ProtectedRoute adminOnly><div className="p-4"><h1 className="text-2xl font-bold">Logs</h1><p className="text-muted-foreground">Em desenvolvimento...</p></div></ProtectedRoute>} />
       <Route path="/logs" element={<ProtectedRoute adminOnly><div className="p-4"><h1 className="text-2xl font-bold">Logs</h1><p className="text-muted-foreground">Em desenvolvimento...</p></div></ProtectedRoute>} />
       <Route path="/configuracoes" element={<ProtectedRoute><div className="p-4"><h1 className="text-2xl font-bold">Configurações</h1><p className="text-muted-foreground">Em desenvolvimento...</p></div></ProtectedRoute>} />
       <Route path="*" element={<NotFound />} />
