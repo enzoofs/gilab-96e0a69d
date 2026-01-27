@@ -15,7 +15,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
 import { Plus, Pencil, Ruler, AlertCircle, Upload } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import ImportInstrumentTypesDialog from '@/components/instrumentTypes/ImportInstrumentTypesDialog';
+import { ImportInstrumentTypesDialog } from '@/components/instrumentTypes';
 
 const CATEGORIES: { value: InstrumentCategory; label: string }[] = [
   { value: 'dimensional', label: 'Dimensional' },
