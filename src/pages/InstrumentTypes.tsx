@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getInstrumentTypes, addInstrumentType, updateInstrumentType, generateId, addLog } from '@/lib/storage';
 import { markBackupOutdated } from '@/lib/backupStatus';
-import type { InstrumentType, InstrumentCategory } from '@/types';
+import type { InstrumentType, InstrumentCategory, MeasurementUnit } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -11,9 +11,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
-import { Plus, Pencil, Ruler, AlertCircle } from 'lucide-react';
+import { Plus, Pencil, Ruler, AlertCircle, Upload } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import ImportInstrumentTypesDialog from '@/components/instrumentTypes/ImportInstrumentTypesDialog';
 
 const CATEGORIES: { value: InstrumentCategory; label: string }[] = [
   { value: 'dimensional', label: 'Dimensional' },
@@ -25,10 +27,29 @@ const CATEGORIES: { value: InstrumentCategory; label: string }[] = [
   { value: 'outro', label: 'Outro' },
 ];
 
+const UNITS: { value: MeasurementUnit; label: string }[] = [
+  { value: 'mm', label: 'mm' },
+  { value: 'cm', label: 'cm' },
+  { value: 'm', label: 'm' },
+  { value: 'kg', label: 'kg' },
+  { value: 'g', label: 'g' },
+  { value: 'bar', label: 'bar' },
+  { value: 'psi', label: 'psi' },
+  { value: '°C', label: '°C' },
+  { value: '°F', label: '°F' },
+  { value: 'N', label: 'N' },
+  { value: 'Nm', label: 'Nm' },
+  { value: 'V', label: 'V' },
+  { value: 'A', label: 'A' },
+  { value: 'Ω', label: 'Ω' },
+  { value: 'outro', label: 'Outro' },
+];
+
 export default function InstrumentTypesPage() {
   const { user } = useAuth();
   const [types, setTypes] = useState<InstrumentType[]>(getInstrumentTypes());
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
   const [editingType, setEditingType] = useState<InstrumentType | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterCategoria, setFilterCategoria] = useState<string>('all');
@@ -37,7 +58,12 @@ export default function InstrumentTypesPage() {
   const [formData, setFormData] = useState({
     nome: '',
     categoria: 'dimensional' as InstrumentCategory,
+    unidadeMedicao: 'mm' as MeasurementUnit,
+    faixaTrabalho: '',
+    resolucao: '',
+    erroMaximoAdmissivel: '',
     periodicidadeCalibracaoMeses: 12,
+    requerCalibracao: true,
     descricao: '',
   });
 
@@ -63,7 +89,12 @@ export default function InstrumentTypesPage() {
     setFormData({
       nome: '',
       categoria: 'dimensional',
+      unidadeMedicao: 'mm',
+      faixaTrabalho: '',
+      resolucao: '',
+      erroMaximoAdmissivel: '',
       periodicidadeCalibracaoMeses: 12,
+      requerCalibracao: true,
       descricao: '',
     });
   };
@@ -79,7 +110,12 @@ export default function InstrumentTypesPage() {
     setFormData({
       nome: type.nome,
       categoria: type.categoria,
-      periodicidadeCalibracaoMeses: type.periodicidadeCalibracaoMeses,
+      unidadeMedicao: type.unidadeMedicao,
+      faixaTrabalho: type.faixaTrabalho,
+      resolucao: type.resolucao || '',
+      erroMaximoAdmissivel: type.erroMaximoAdmissivel?.toString() || '',
+      periodicidadeCalibracaoMeses: type.periodicidadeCalibracaoMeses || 12,
+      requerCalibracao: type.requerCalibracao,
       descricao: type.descricao || '',
     });
     setIsDialogOpen(true);
@@ -90,25 +126,42 @@ export default function InstrumentTypesPage() {
       toast.error('Nome é obrigatório');
       return;
     }
-    if (formData.periodicidadeCalibracaoMeses < 1) {
-      toast.error('Periodicidade deve ser maior que zero');
+    if (!formData.faixaTrabalho.trim()) {
+      toast.error('Faixa de trabalho é obrigatória');
       return;
+    }
+    if (formData.requerCalibracao) {
+      if (formData.periodicidadeCalibracaoMeses < 1) {
+        toast.error('Periodicidade deve ser maior que zero');
+        return;
+      }
+      const ema = parseFloat(formData.erroMaximoAdmissivel);
+      if (isNaN(ema) || ema < 0) {
+        toast.error('EMA deve ser um número >= 0 quando requer calibração');
+        return;
+      }
     }
 
     const now = new Date().toISOString();
+    const ema = formData.erroMaximoAdmissivel ? parseFloat(formData.erroMaximoAdmissivel) : undefined;
 
     if (editingType) {
       updateInstrumentType(editingType.id, {
         nome: formData.nome.trim(),
         categoria: formData.categoria,
-        periodicidadeCalibracaoMeses: formData.periodicidadeCalibracaoMeses,
+        unidadeMedicao: formData.unidadeMedicao,
+        faixaTrabalho: formData.faixaTrabalho.trim(),
+        resolucao: formData.resolucao.trim() || undefined,
+        erroMaximoAdmissivel: formData.requerCalibracao ? ema : undefined,
+        periodicidadeCalibracaoMeses: formData.requerCalibracao ? formData.periodicidadeCalibracaoMeses : undefined,
+        requerCalibracao: formData.requerCalibracao,
         descricao: formData.descricao.trim() || undefined,
       });
       addLog('configuracao_alterada', `Tipo de instrumento "${formData.nome}" editado`, user?.nome || '', user?.id || '');
       markBackupOutdated();
       toast.success('Tipo atualizado com sucesso!');
     } else {
-      // Verificar duplicidade de nome
+      // Check for duplicate name
       const existingType = types.find(t => t.nome.toLowerCase() === formData.nome.trim().toLowerCase() && t.ativo);
       if (existingType) {
         toast.error('Já existe um tipo com este nome');
@@ -119,7 +172,12 @@ export default function InstrumentTypesPage() {
         id: generateId(),
         nome: formData.nome.trim(),
         categoria: formData.categoria,
-        periodicidadeCalibracaoMeses: formData.periodicidadeCalibracaoMeses,
+        unidadeMedicao: formData.unidadeMedicao,
+        faixaTrabalho: formData.faixaTrabalho.trim(),
+        resolucao: formData.resolucao.trim() || undefined,
+        erroMaximoAdmissivel: formData.requerCalibracao ? ema : undefined,
+        periodicidadeCalibracaoMeses: formData.requerCalibracao ? formData.periodicidadeCalibracaoMeses : undefined,
+        requerCalibracao: formData.requerCalibracao,
         descricao: formData.descricao.trim() || undefined,
         ativo: true,
         dataCriacao: now,
@@ -148,10 +206,16 @@ export default function InstrumentTypesPage() {
           <p className="text-muted-foreground">Defina tipos com periodicidade de calibração</p>
         </div>
         {canEdit && (
-          <Button onClick={openCreateDialog}>
-            <Plus className="w-4 h-4 mr-2" />
-            Novo Tipo
-          </Button>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setIsImportOpen(true)}>
+              <Upload className="w-4 h-4 mr-2" />
+              Importar Tipos
+            </Button>
+            <Button onClick={openCreateDialog}>
+              <Plus className="w-4 h-4 mr-2" />
+              Novo Tipo
+            </Button>
+          </div>
         )}
       </div>
 
@@ -200,15 +264,17 @@ export default function InstrumentTypesPage() {
             <TableRow>
               <TableHead>Nome</TableHead>
               <TableHead>Categoria</TableHead>
+              <TableHead>Unidade</TableHead>
+              <TableHead>Faixa</TableHead>
               <TableHead>Periodicidade</TableHead>
-              <TableHead>Descrição</TableHead>
+              <TableHead>Calibrar</TableHead>
               <TableHead className="text-right">Ações</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filteredTypes.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                   <Ruler className="w-8 h-8 mx-auto mb-2 opacity-50" />
                   Nenhum tipo cadastrado
                 </TableCell>
@@ -222,13 +288,21 @@ export default function InstrumentTypesPage() {
                       {getCategoryLabel(type.categoria)}
                     </Badge>
                   </TableCell>
+                  <TableCell>{type.unidadeMedicao}</TableCell>
+                  <TableCell className="max-w-[150px] truncate">{type.faixaTrabalho}</TableCell>
                   <TableCell>
-                    <span className="font-mono text-primary font-medium">
-                      {type.periodicidadeCalibracaoMeses} meses
-                    </span>
+                    {type.periodicidadeCalibracaoMeses ? (
+                      <span className="font-mono text-primary font-medium">
+                        {type.periodicidadeCalibracaoMeses} meses
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">-</span>
+                    )}
                   </TableCell>
-                  <TableCell className="text-muted-foreground max-w-[200px] truncate">
-                    {type.descricao || '-'}
+                  <TableCell>
+                    <Badge variant={type.requerCalibracao ? 'default' : 'secondary'}>
+                      {type.requerCalibracao ? 'Sim' : 'Não'}
+                    </Badge>
                   </TableCell>
                   <TableCell className="text-right">
                     {canEdit && (
@@ -274,42 +348,107 @@ export default function InstrumentTypesPage() {
               />
             </div>
 
-            <div>
-              <Label htmlFor="categoria">Categoria</Label>
-              <Select
-                value={formData.categoria}
-                onValueChange={(value: InstrumentCategory) => setFormData(prev => ({ ...prev, categoria: value }))}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {CATEGORIES.map(cat => (
-                    <SelectItem key={cat.value} value={cat.value}>
-                      {cat.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="categoria">Categoria</Label>
+                <Select
+                  value={formData.categoria}
+                  onValueChange={(value: InstrumentCategory) => setFormData(prev => ({ ...prev, categoria: value }))}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CATEGORIES.map(cat => (
+                      <SelectItem key={cat.value} value={cat.value}>
+                        {cat.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <Label htmlFor="unidadeMedicao">Unidade *</Label>
+                <Select
+                  value={formData.unidadeMedicao}
+                  onValueChange={(value: MeasurementUnit) => setFormData(prev => ({ ...prev, unidadeMedicao: value }))}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {UNITS.map(unit => (
+                      <SelectItem key={unit.value} value={unit.value}>
+                        {unit.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
 
             <div>
-              <Label htmlFor="periodicidade">Periodicidade de Calibração (meses) *</Label>
+              <Label htmlFor="faixaTrabalho">Faixa de Trabalho *</Label>
               <Input
-                id="periodicidade"
-                type="number"
-                min={1}
-                max={120}
-                value={formData.periodicidadeCalibracaoMeses}
-                onChange={(e) => setFormData(prev => ({ ...prev, periodicidadeCalibracaoMeses: parseInt(e.target.value) || 12 }))}
+                id="faixaTrabalho"
+                value={formData.faixaTrabalho}
+                onChange={(e) => setFormData(prev => ({ ...prev, faixaTrabalho: e.target.value }))}
+                placeholder="Ex: 0-150 mm"
               />
-              <p className="text-xs text-muted-foreground mt-1">
-                Ex: 12 para calibração anual, 6 para semestral
-              </p>
             </div>
 
             <div>
-              <Label htmlFor="descricao">Descrição</Label>
+              <Label htmlFor="resolucao">Resolução</Label>
+              <Input
+                id="resolucao"
+                value={formData.resolucao}
+                onChange={(e) => setFormData(prev => ({ ...prev, resolucao: e.target.value }))}
+                placeholder="Ex: 0.01 mm"
+              />
+            </div>
+
+            <div className="flex items-center space-x-2 py-2">
+              <Checkbox
+                id="requerCalibracao"
+                checked={formData.requerCalibracao}
+                onCheckedChange={(checked) => setFormData(prev => ({ ...prev, requerCalibracao: !!checked }))}
+              />
+              <Label htmlFor="requerCalibracao" className="cursor-pointer">
+                Requer calibração periódica
+              </Label>
+            </div>
+
+            {formData.requerCalibracao && (
+              <div className="grid grid-cols-2 gap-4 pl-6 border-l-2 border-primary/20">
+                <div>
+                  <Label htmlFor="periodicidade">Periodicidade (meses) *</Label>
+                  <Input
+                    id="periodicidade"
+                    type="number"
+                    min={1}
+                    max={120}
+                    value={formData.periodicidadeCalibracaoMeses}
+                    onChange={(e) => setFormData(prev => ({ ...prev, periodicidadeCalibracaoMeses: parseInt(e.target.value) || 12 }))}
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="ema">EMA *</Label>
+                  <Input
+                    id="ema"
+                    type="number"
+                    step="0.001"
+                    min={0}
+                    value={formData.erroMaximoAdmissivel}
+                    onChange={(e) => setFormData(prev => ({ ...prev, erroMaximoAdmissivel: e.target.value }))}
+                    placeholder="Ex: 0.02"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div>
+              <Label htmlFor="descricao">Descrição / Observações</Label>
               <Textarea
                 id="descricao"
                 value={formData.descricao}
@@ -330,6 +469,13 @@ export default function InstrumentTypesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Import Dialog */}
+      <ImportInstrumentTypesDialog
+        open={isImportOpen}
+        onOpenChange={setIsImportOpen}
+        onSuccess={refreshTypes}
+      />
     </div>
   );
 }
