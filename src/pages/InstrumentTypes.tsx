@@ -336,7 +336,7 @@ export default function InstrumentTypesPage() {
       {/* Create/Edit Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="max-w-md max-h-[85vh] flex flex-col p-0">
-          <DialogHeader className="px-6 pt-6 pb-2">
+          <DialogHeader className="shrink-0 px-6 pt-6 pb-2">
             <DialogTitle>
               {editingType ? 'Editar Tipo de Instrumento' : 'Novo Tipo de Instrumento'}
             </DialogTitle>
@@ -348,7 +348,7 @@ export default function InstrumentTypesPage() {
             </DialogDescription>
           </DialogHeader>
           
-          <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
+          <div className="flex-1 overflow-y-auto min-h-0 px-6 py-4 space-y-4">
             <div>
               <Label htmlFor="nome">Nome do Tipo *</Label>
               <Input
@@ -486,7 +486,7 @@ export default function InstrumentTypesPage() {
             </div>
           </div>
 
-          <DialogFooter className="sticky bottom-0 bg-background border-t px-6 py-4">
+          <DialogFooter className="shrink-0 sticky bottom-0 bg-background border-t px-6 py-4">
             <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
               Cancelar
             </Button>
