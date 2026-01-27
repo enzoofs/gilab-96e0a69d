@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { getInstrumentTypes, addInstrumentType, updateInstrumentType, generateId, addLog } from '@/lib/storage';
+import { getInstrumentTypes, addInstrumentType, updateInstrumentType, generateId, addLog, getInstruments } from '@/lib/storage';
 import { markBackupOutdated } from '@/lib/backupStatus';
 import type { InstrumentType, InstrumentCategory, MeasurementUnit } from '@/types';
 import { Button } from '@/components/ui/button';
@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
-import { Plus, Pencil, Ruler, AlertCircle, Upload } from 'lucide-react';
+import { Plus, Pencil, Ruler, AlertCircle, Upload, AlertTriangle } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { ImportInstrumentTypesDialog } from '@/components/instrumentTypes';
 
@@ -50,6 +50,7 @@ const UNITS: { value: MeasurementUnit; label: string }[] = [
 export default function InstrumentTypesPage() {
   const { user } = useAuth();
   const [types, setTypes] = useState<InstrumentType[]>(getInstrumentTypes());
+  const [instruments] = useState(() => getInstruments());
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [editingType, setEditingType] = useState<InstrumentType | null>(null);
@@ -66,10 +67,16 @@ export default function InstrumentTypesPage() {
     erroMaximoAdmissivel: '',
     periodicidadeCalibracaoMeses: 12,
     requerCalibracao: true,
+    minimoQuantidade: '',
     descricao: '',
   });
 
   const canEdit = user?.perfil === 'admin' || user?.perfil === 'operador';
+
+  // Helper para contar instrumentos por tipo
+  const getInstrumentCount = (tipoId: string) => {
+    return instruments.filter(i => i.tipoInstrumentoId === tipoId).length;
+  };
 
   const filteredTypes = useMemo(() => {
     return types
@@ -97,6 +104,7 @@ export default function InstrumentTypesPage() {
       erroMaximoAdmissivel: '',
       periodicidadeCalibracaoMeses: 12,
       requerCalibracao: true,
+      minimoQuantidade: '',
       descricao: '',
     });
   };
@@ -118,6 +126,7 @@ export default function InstrumentTypesPage() {
       erroMaximoAdmissivel: type.erroMaximoAdmissivel?.toString() || '',
       periodicidadeCalibracaoMeses: type.periodicidadeCalibracaoMeses || 12,
       requerCalibracao: type.requerCalibracao,
+      minimoQuantidade: type.minimoQuantidade?.toString() || '',
       descricao: type.descricao || '',
     });
     setIsDialogOpen(true);
@@ -146,8 +155,12 @@ export default function InstrumentTypesPage() {
 
     const now = new Date().toISOString();
     const ema = formData.erroMaximoAdmissivel ? parseFloat(formData.erroMaximoAdmissivel) : undefined;
+    const minQtd = formData.minimoQuantidade ? parseInt(formData.minimoQuantidade) : undefined;
 
     if (editingType) {
+      const oldMinimo = editingType.minimoQuantidade;
+      const newMinimo = minQtd;
+      
       updateInstrumentType(editingType.id, {
         nome: formData.nome.trim(),
         categoria: formData.categoria,
@@ -157,9 +170,16 @@ export default function InstrumentTypesPage() {
         erroMaximoAdmissivel: formData.requerCalibracao ? ema : undefined,
         periodicidadeCalibracaoMeses: formData.requerCalibracao ? formData.periodicidadeCalibracaoMeses : undefined,
         requerCalibracao: formData.requerCalibracao,
+        minimoQuantidade: minQtd,
         descricao: formData.descricao.trim() || undefined,
       });
-      addLog('configuracao_alterada', `Tipo de instrumento "${formData.nome}" editado`, user?.nome || '', user?.id || '');
+      
+      // Log específico se mudou o mínimo
+      if (oldMinimo !== newMinimo) {
+        addLog('configuracao_alterada', `Atualizou mínimo do tipo "${formData.nome}" para ${newMinimo || 0}`, user?.nome || '', user?.id || '');
+      } else {
+        addLog('configuracao_alterada', `Tipo de instrumento "${formData.nome}" editado`, user?.nome || '', user?.id || '');
+      }
       markBackupOutdated();
       toast.success('Tipo atualizado com sucesso!');
     } else {
@@ -180,6 +200,7 @@ export default function InstrumentTypesPage() {
         erroMaximoAdmissivel: formData.requerCalibracao ? ema : undefined,
         periodicidadeCalibracaoMeses: formData.requerCalibracao ? formData.periodicidadeCalibracaoMeses : undefined,
         requerCalibracao: formData.requerCalibracao,
+        minimoQuantidade: minQtd,
         descricao: formData.descricao.trim() || undefined,
         ativo: true,
         dataCriacao: now,
@@ -268,57 +289,77 @@ export default function InstrumentTypesPage() {
               <TableHead>Categoria</TableHead>
               <TableHead>Unidade</TableHead>
               <TableHead>Faixa</TableHead>
+              <TableHead>Qtd Atual</TableHead>
+              <TableHead>Mínimo</TableHead>
               <TableHead>Periodicidade</TableHead>
-              <TableHead>Calibrar</TableHead>
               <TableHead className="text-right">Ações</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filteredTypes.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
                   <Ruler className="w-8 h-8 mx-auto mb-2 opacity-50" />
                   Nenhum tipo cadastrado
                 </TableCell>
               </TableRow>
             ) : (
-              filteredTypes.map((type) => (
-                <TableRow key={type.id}>
-                  <TableCell className="font-medium">{type.nome}</TableCell>
-                  <TableCell>
-                    <Badge variant="outline">
-                      {getCategoryLabel(type.categoria)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>{type.unidadeMedicao}</TableCell>
-                  <TableCell className="max-w-[150px] truncate">{type.faixaTrabalho}</TableCell>
-                  <TableCell>
-                    {type.periodicidadeCalibracaoMeses ? (
-                      <span className="font-mono text-primary font-medium">
-                        {type.periodicidadeCalibracaoMeses} meses
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground">-</span>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={type.requerCalibracao ? 'default' : 'secondary'}>
-                      {type.requerCalibracao ? 'Sim' : 'Não'}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {canEdit && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => openEditDialog(type)}
-                      >
-                        <Pencil className="w-4 h-4" />
-                      </Button>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))
+              filteredTypes.map((type) => {
+                const count = getInstrumentCount(type.id);
+                const minimo = type.minimoQuantidade || 0;
+                const isLow = minimo > 0 && count < minimo;
+                
+                return (
+                  <TableRow key={type.id} className={isLow ? 'bg-orange-500/5' : ''}>
+                    <TableCell className="font-medium">
+                      {type.nome}
+                      {isLow && (
+                        <Badge className="ml-2 bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/30">
+                          <AlertTriangle className="w-3 h-3 mr-1" />
+                          Baixo
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline">
+                        {getCategoryLabel(type.categoria)}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>{type.unidadeMedicao}</TableCell>
+                    <TableCell className="max-w-[150px] truncate">{type.faixaTrabalho}</TableCell>
+                    <TableCell>
+                      <span className="font-mono font-bold">{count}</span>
+                    </TableCell>
+                    <TableCell>
+                      {minimo > 0 ? (
+                        <span className="font-mono">{minimo}</span>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {type.periodicidadeCalibracaoMeses ? (
+                        <span className="font-mono text-primary font-medium">
+                          {type.periodicidadeCalibracaoMeses} meses
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">-</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {canEdit && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openEditDialog(type)}
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </Button>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })
             )}
           </TableBody>
         </Table>
@@ -448,6 +489,22 @@ export default function InstrumentTypesPage() {
                 </div>
               </div>
             )}
+
+            <div>
+              <Label htmlFor="minimoQuantidade">Quantidade mínima (alerta)</Label>
+              <Input
+                id="minimoQuantidade"
+                type="number"
+                min={0}
+                max={9999}
+                value={formData.minimoQuantidade}
+                onChange={(e) => setFormData(prev => ({ ...prev, minimoQuantidade: e.target.value }))}
+                placeholder="Ex: 5 (0 = sem alerta)"
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                Se a quantidade de instrumentos deste tipo ficar abaixo, um alerta será exibido.
+              </p>
+            </div>
 
             <div>
               <Label htmlFor="descricao">Descrição / Observações</Label>

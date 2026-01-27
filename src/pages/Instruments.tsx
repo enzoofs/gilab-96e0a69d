@@ -329,10 +329,32 @@ export default function InstrumentsPage() {
   };
 
   const getStatusBadge = (status: InstrumentStatus) => {
-    const option = STATUS_OPTIONS.find(s => s.value === status);
+    const statusMap: Record<InstrumentStatus, { label: string; className: string }> = {
+      disponivel: {
+        label: 'Disponível',
+        className: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30',
+      },
+      em_uso: {
+        label: 'Em Uso',
+        className: 'bg-violet-500/15 text-violet-700 dark:text-violet-400 border-violet-500/30',
+      },
+      calibracao: {
+        label: 'Calibração',
+        className: 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30',
+      },
+      manutencao: {
+        label: 'Manutenção',
+        className: 'bg-orange-500/15 text-orange-700 dark:text-orange-400 border-orange-500/30',
+      },
+      inativo: {
+        label: 'Inativo',
+        className: 'bg-gray-500/15 text-gray-600 dark:text-gray-400 border-gray-500/30',
+      },
+    };
+    const config = statusMap[status] || { label: status, className: 'bg-gray-100 text-gray-600' };
     return (
-      <Badge className={option?.className || ''}>
-        {option?.label || status}
+      <Badge className={config.className}>
+        {config.label}
       </Badge>
     );
   };
