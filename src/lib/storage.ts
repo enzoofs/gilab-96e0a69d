@@ -185,6 +185,29 @@ export function addCalibration(calibration: Calibration): void {
   saveCalibrations(calibrations);
 }
 
+/**
+ * Adiciona múltiplas calibrações de uma vez (batch)
+ * Mais eficiente e seguro que chamar addCalibration individualmente
+ */
+export function addCalibrationsBatch(newCalibrations: Calibration[]): { saved: number; total: number } {
+  if (newCalibrations.length === 0) {
+    return { saved: 0, total: 0 };
+  }
+  
+  const beforeCount = getCalibrations().length;
+  const calibrations = getCalibrations();
+  calibrations.push(...newCalibrations);
+  saveCalibrations(calibrations);
+  
+  // Validação pós-salvamento
+  const afterCount = getCalibrations().length;
+  
+  return { 
+    saved: afterCount - beforeCount, 
+    total: newCalibrations.length 
+  };
+}
+
 export function updateCalibration(id: string, updates: Partial<Calibration>): void {
   const calibrations = getCalibrations();
   const index = calibrations.findIndex(c => c.id === id);
