@@ -536,14 +536,14 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
                   </Button>
                 </div>
 
-                <Alert>
+              <Alert>
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription>
-                    <strong>Colunas obrigatórias:</strong> codigo, datacalibracao, erro, incerteza, ema, laboratorio, certificado
+                    <strong>Colunas obrigatórias:</strong> codigo, datacalibracao, erro, incerteza, ema
                     <br />
-                    <strong>Opcionais:</strong> observacoes, custo, resultado, responsavel
+                    <strong>Opcionais:</strong> datavencimento, laboratorio, certificado, resultado, observacoes, custo, responsavel
                     <br />
-                    <strong>Não incluir:</strong> data_vencimento (calculada automaticamente pelo sistema)
+                    Se datavencimento não for informada, será calculada automaticamente. Se resultado não for informado, será calculado como |erro| + incerteza ≤ ema.
                   </AlertDescription>
                 </Alert>
 
