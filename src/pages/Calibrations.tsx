@@ -133,8 +133,8 @@ export default function CalibrationsPage() {
             case '60dias':
               matchVencimento = calibration.diasParaVencer >= 0 && calibration.diasParaVencer <= 60;
               break;
-            case '90dias':
-              matchVencimento = calibration.diasParaVencer >= 0 && calibration.diasParaVencer <= 90;
+            case 'emdia':
+              matchVencimento = calibration.diasParaVencer > 60;
               break;
           }
         }
@@ -438,7 +438,7 @@ export default function CalibrationsPage() {
                 <SelectItem value="vencidas">🔴 Vencidas</SelectItem>
                 <SelectItem value="30dias">🟡 Vence em até 30 dias</SelectItem>
                 <SelectItem value="60dias">🟠 Vence em até 60 dias</SelectItem>
-                <SelectItem value="90dias">🔵 Vence em até 90 dias</SelectItem>
+                <SelectItem value="emdia">🟢 Em dia (+60 dias)</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -446,25 +446,26 @@ export default function CalibrationsPage() {
       </div>
 
       {/* Table */}
-      <div className="card-industrial">
+      <div className="card-industrial overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Instrumento</TableHead>
-              <TableHead>Laboratório</TableHead>
-              <TableHead>Certificado</TableHead>
+              <TableHead>Código</TableHead>
+              <TableHead>Descrição</TableHead>
               <TableHead>Data Calibração</TableHead>
-              <TableHead>Vencimento</TableHead>
-              <TableHead>Dias p/ Vencer</TableHead>
+              <TableHead>Data Vencimento</TableHead>
+              <TableHead className="text-right">Erro</TableHead>
+              <TableHead className="text-right">Incerteza</TableHead>
+              <TableHead className="text-right">EMA</TableHead>
               <TableHead>Resultado</TableHead>
-              <TableHead>Status</TableHead>
+              <TableHead>Dias p/ Vencer</TableHead>
               <TableHead className="text-right">Ações</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filteredCalibrations.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">
                   <CalendarIcon className="w-8 h-8 mx-auto mb-2 opacity-50" />
                   Nenhuma calibração encontrada
                 </TableCell>
@@ -472,21 +473,39 @@ export default function CalibrationsPage() {
             ) : (
               filteredCalibrations.map((calibration) => {
                 const instrument = getInstrumentById(calibration.instrumentoId);
+                // Normalize data - handle different key formats
+                const normalizedEma = calibration.ema ?? (calibration as Record<string, unknown>)['EMA'] as number | undefined;
+                const normalizedErro = calibration.erro;
+                const normalizedIncerteza = calibration.incerteza;
+                const normalizedDataVencimento = calibration.dataVencimento || calibration.proximaCalibracao || (calibration as Record<string, unknown>)['datavencimento'] as string | undefined;
+                
+                // Fallback calculation for resultado if missing
+                let displayResultado = calibration.resultado;
+                if (!displayResultado && normalizedErro != null && normalizedIncerteza != null && normalizedEma != null && normalizedEma > 0) {
+                  displayResultado = calculateConformity(normalizedErro, normalizedIncerteza, normalizedEma);
+                }
+                
                 return (
                   <TableRow key={calibration.id}>
                     <TableCell>
-                      <div>
-                        <span className="font-mono font-medium">{instrument?.tag || '-'}</span>
-                        <p className="text-xs text-muted-foreground">{instrument?.nome || '-'}</p>
-                      </div>
+                      <span className="font-mono font-medium">{instrument?.tag || '-'}</span>
                     </TableCell>
-                    <TableCell>{calibration.laboratorio}</TableCell>
-                    <TableCell className="font-mono text-sm">{calibration.numeroCertificado || '-'}</TableCell>
+                    <TableCell>
+                      <span className="text-sm text-muted-foreground">{instrument?.nome || '-'}</span>
+                    </TableCell>
                     <TableCell>{formatDate(calibration.dataCalibracao)}</TableCell>
-                    <TableCell>{formatDate(calibration.dataVencimento || calibration.proximaCalibracao || '')}</TableCell>
+                    <TableCell>{normalizedDataVencimento ? formatDate(normalizedDataVencimento) : '-'}</TableCell>
+                    <TableCell className="text-right font-mono text-sm">
+                      {normalizedErro != null ? normalizedErro : '-'}
+                    </TableCell>
+                    <TableCell className="text-right font-mono text-sm">
+                      {normalizedIncerteza != null ? normalizedIncerteza : '-'}
+                    </TableCell>
+                    <TableCell className="text-right font-mono text-sm">
+                      {normalizedEma != null ? normalizedEma : '-'}
+                    </TableCell>
+                    <TableCell>{displayResultado ? getResultBadge(displayResultado) : '-'}</TableCell>
                     <TableCell>{getDaysText(calibration.diasParaVencer)}</TableCell>
-                    <TableCell>{getResultBadge(calibration.resultado)}</TableCell>
-                    <TableCell>{getStatusBadge(calibration)}</TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-2">
                         {canEdit && (
