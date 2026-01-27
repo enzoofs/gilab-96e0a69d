@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { getInstrumentById, getLocationById, getExchangesByInstrument, updateInstrument, addLog } from '@/lib/storage';
-import type { Instrument, Exchange, InstrumentStatus } from '@/types';
+import { getInstrumentById, getLocationById, getExchangesByInstrument, getInstrumentTypeById, updateInstrument, addLog } from '@/lib/storage';
+import type { Instrument, Exchange, InstrumentStatus, InstrumentType } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -26,6 +26,7 @@ export default function InstrumentDetailPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [instrument, setInstrument] = useState<Instrument | null>(null);
+  const [instrumentType, setInstrumentType] = useState<InstrumentType | null>(null);
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [isExchangeDialogOpen, setIsExchangeDialogOpen] = useState(false);
 
@@ -43,6 +44,9 @@ export default function InstrumentDetailPage() {
     const inst = getInstrumentById(id);
     if (inst) {
       setInstrument(inst);
+      if (inst.tipoInstrumentoId) {
+        setInstrumentType(getInstrumentTypeById(inst.tipoInstrumentoId) || null);
+      }
       setExchanges(getExchangesByInstrument(id).sort((a, b) => 
         new Date(b.dataHora).getTime() - new Date(a.dataHora).getTime()
       ));
@@ -116,7 +120,7 @@ export default function InstrumentDetailPage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="text-lg font-medium capitalize">{instrument.tipo}</p>
+            <p className="text-lg font-medium capitalize">{instrumentType?.nome || instrument.categoria || '-'}</p>
           </CardContent>
         </Card>
 

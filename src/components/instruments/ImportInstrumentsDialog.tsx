@@ -9,7 +9,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Upload, FileSpreadsheet, AlertCircle, CheckCircle2, X } from 'lucide-react';
 import { getInstrumentByTag, addInstrument, generateId, getLocations, addLog } from '@/lib/storage';
 import { markBackupOutdated } from '@/lib/backupStatus';
-import type { Instrument, InstrumentType, InstrumentStatus, MeasurementUnit } from '@/types';
+import type { Instrument, InstrumentCategory, InstrumentStatus, MeasurementUnit } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 
@@ -32,7 +32,7 @@ interface ParsedInstrument {
   isDuplicate: boolean;
 }
 
-const VALID_TYPES: InstrumentType[] = ['dimensional', 'massa', 'pressao', 'temperatura', 'torque', 'eletrico', 'outro'];
+const VALID_CATEGORIES: InstrumentCategory[] = ['dimensional', 'massa', 'pressao', 'temperatura', 'torque', 'eletrico', 'outro'];
 const VALID_STATUSES: InstrumentStatus[] = ['disponivel', 'em_uso', 'calibracao', 'manutencao', 'inativo'];
 
 export default function ImportInstrumentsDialog({ open, onOpenChange, onSuccess }: ImportInstrumentsDialogProps) {
@@ -164,10 +164,10 @@ export default function ImportInstrumentsDialog({ open, onOpenChange, onSuccess 
         l.nome.toLowerCase() === item.local?.toLowerCase()
       );
 
-      // Normalizar tipo
-      let tipo: InstrumentType = 'outro';
-      if (VALID_TYPES.includes(item.tipo as InstrumentType)) {
-        tipo = item.tipo as InstrumentType;
+      // Normalizar categoria
+      let categoria: InstrumentCategory = 'outro';
+      if (VALID_CATEGORIES.includes(item.tipo as InstrumentCategory)) {
+        categoria = item.tipo as InstrumentCategory;
       }
 
       // Normalizar status
@@ -181,7 +181,8 @@ export default function ImportInstrumentsDialog({ open, onOpenChange, onSuccess 
         id: generateId(),
         tag: item.tag,
         nome: item.nome,
-        tipo,
+        tipoInstrumentoId: '', // Will need to be set after type creation
+        categoria,
         status,
         fabricante: item.fabricante || '',
         unidadeMedicao: (item.unidade as MeasurementUnit) || 'outro',

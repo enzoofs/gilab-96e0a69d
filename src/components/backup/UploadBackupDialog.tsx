@@ -12,7 +12,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { validateBackup, restoreBackup } from '@/lib/storage';
 import { markBackupUpdated } from '@/lib/backupStatus';
 import { toast } from 'sonner';
-import { Upload, FileJson, AlertCircle, CheckCircle2, Package, Users, MapPin, ArrowLeftRight, FileText } from 'lucide-react';
+import { Upload, FileJson, AlertCircle, CheckCircle2, Package, Users, MapPin, ArrowLeftRight, FileText, Ruler } from 'lucide-react';
 import type { BackupData } from '@/types';
 
 interface UploadBackupDialogProps {
@@ -115,6 +115,7 @@ export default function UploadBackupDialog({
     return [
       { icon: Users, label: 'Usuários', count: data.usuarios?.length || 0 },
       { icon: Package, label: 'Instrumentos', count: data.instrumentos?.length || 0 },
+      { icon: Ruler, label: 'Tipos', count: data.tiposInstrumento?.length || 0 },
       { icon: MapPin, label: 'Locais', count: data.locais?.length || 0 },
       { icon: ArrowLeftRight, label: 'Trocas', count: data.trocas?.length || 0 },
       { icon: FileText, label: 'Calibrações', count: data.calibracoes?.length || 0 },

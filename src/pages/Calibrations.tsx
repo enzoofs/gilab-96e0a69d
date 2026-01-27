@@ -8,7 +8,8 @@ import {
   deleteCalibration,
   generateId, 
   addLog,
-  getInstrumentById
+  getInstrumentById,
+  getInstrumentTypeById
 } from '@/lib/storage';
 import { markBackupOutdated } from '@/lib/backupStatus';
 import { calculateConformity, CALIBRATION_STATUS_CONFIG, getCalibrationStatus } from '@/lib/calibration';
@@ -23,9 +24,10 @@ import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { toast } from 'sonner';
-import { Plus, Pencil, Trash2, Calendar as CalendarIcon, CheckCircle2, XCircle, AlertTriangle } from 'lucide-react';
-import { format, parseISO } from 'date-fns';
+import { Plus, Pencil, Trash2, Calendar as CalendarIcon, CheckCircle2, XCircle, AlertTriangle, AlertCircle } from 'lucide-react';
+import { format, parseISO, addMonths, differenceInDays } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import {
@@ -51,21 +53,36 @@ export default function CalibrationsPage() {
   // Filters
   const [filterInstrumento, setFilterInstrumento] = useState<string>('all');
   const [filterResultado, setFilterResultado] = useState<string>('all');
+  const [filterVencimento, setFilterVencimento] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
 
-  // Form state
+  // Form state - sem dataVencimento (será calculado)
   const [formData, setFormData] = useState({
     instrumentoId: '',
     laboratorio: '',
     numeroCertificado: '',
     dataCalibracao: undefined as Date | undefined,
-    dataVencimento: undefined as Date | undefined,
     erro: '',
     incerteza: '',
     ema: '',
     observacoes: '',
     custo: '',
   });
+
+  // Periodicidade do instrumento selecionado
+  const selectedInstrumentPeriodicity = useMemo(() => {
+    if (!formData.instrumentoId) return null;
+    const instrument = getInstrumentById(formData.instrumentoId);
+    if (!instrument?.tipoInstrumentoId) return null;
+    const tipo = getInstrumentTypeById(instrument.tipoInstrumentoId);
+    return tipo?.periodicidadeCalibracaoMeses || null;
+  }, [formData.instrumentoId]);
+
+  // Data de vencimento calculada
+  const calculatedVencimento = useMemo(() => {
+    if (!formData.dataCalibracao || !selectedInstrumentPeriodicity) return null;
+    return addMonths(formData.dataCalibracao, selectedInstrumentPeriodicity);
+  }, [formData.dataCalibracao, selectedInstrumentPeriodicity]);
 
   // Cálculo automático de conformidade
   const conformidadeCalculada = useMemo(() => {
@@ -82,11 +99,43 @@ export default function CalibrationsPage() {
 
   const canEdit = user?.perfil === 'admin' || user?.perfil === 'operador';
 
+  // Calibrações com dias para vencer
+  const calibrationsWithDays = useMemo(() => {
+    const today = new Date();
+    return calibrations.map(cal => {
+      const vencimento = cal.dataVencimento || cal.proximaCalibracao;
+      let diasParaVencer: number | null = null;
+      if (vencimento) {
+        diasParaVencer = differenceInDays(parseISO(vencimento), today);
+      }
+      return { ...cal, diasParaVencer };
+    });
+  }, [calibrations]);
+
   const filteredCalibrations = useMemo(() => {
-    return calibrations
+    return calibrationsWithDays
       .filter(calibration => {
         const matchInstrumento = filterInstrumento === 'all' || calibration.instrumentoId === filterInstrumento;
         const matchResultado = filterResultado === 'all' || calibration.resultado === filterResultado;
+        
+        // Filtro de vencimento
+        let matchVencimento = true;
+        if (filterVencimento !== 'all' && calibration.diasParaVencer !== null) {
+          switch (filterVencimento) {
+            case 'vencidas':
+              matchVencimento = calibration.diasParaVencer < 0;
+              break;
+            case '30dias':
+              matchVencimento = calibration.diasParaVencer >= 0 && calibration.diasParaVencer <= 30;
+              break;
+            case '60dias':
+              matchVencimento = calibration.diasParaVencer >= 0 && calibration.diasParaVencer <= 60;
+              break;
+            case '90dias':
+              matchVencimento = calibration.diasParaVencer >= 0 && calibration.diasParaVencer <= 90;
+              break;
+          }
+        }
         
         const instrument = getInstrumentById(calibration.instrumentoId);
         const matchSearch = !searchTerm || 
@@ -95,10 +144,10 @@ export default function CalibrationsPage() {
           calibration.laboratorio.toLowerCase().includes(searchTerm.toLowerCase()) ||
           (calibration.numeroCertificado?.toLowerCase().includes(searchTerm.toLowerCase()));
         
-        return matchInstrumento && matchResultado && matchSearch;
+        return matchInstrumento && matchResultado && matchVencimento && matchSearch;
       })
       .sort((a, b) => new Date(b.dataCalibracao).getTime() - new Date(a.dataCalibracao).getTime());
-  }, [calibrations, filterInstrumento, filterResultado, searchTerm]);
+  }, [calibrationsWithDays, filterInstrumento, filterResultado, filterVencimento, searchTerm]);
 
   const refreshCalibrations = () => {
     setCalibrations(getCalibrations());
@@ -110,7 +159,6 @@ export default function CalibrationsPage() {
       laboratorio: '',
       numeroCertificado: '',
       dataCalibracao: undefined,
-      dataVencimento: undefined,
       erro: '',
       incerteza: '',
       ema: '',
@@ -132,9 +180,6 @@ export default function CalibrationsPage() {
       laboratorio: calibration.laboratorio,
       numeroCertificado: calibration.numeroCertificado || '',
       dataCalibracao: calibration.dataCalibracao ? parseISO(calibration.dataCalibracao) : undefined,
-      dataVencimento: (calibration.dataVencimento || calibration.proximaCalibracao) 
-        ? parseISO(calibration.dataVencimento || calibration.proximaCalibracao!) 
-        : undefined,
       erro: calibration.erro?.toString() || '',
       incerteza: calibration.incerteza?.toString() || '',
       ema: calibration.ema?.toString() || '',
@@ -158,14 +203,22 @@ export default function CalibrationsPage() {
       toast.error('Data da calibração é obrigatória');
       return;
     }
-    if (!formData.dataVencimento) {
-      toast.error('Data de vencimento é obrigatória');
+    
+    // Verificar se instrumento tem tipo com periodicidade
+    const instrument = getInstrumentById(formData.instrumentoId);
+    if (!instrument?.tipoInstrumentoId) {
+      toast.error('Instrumento não possui tipo definido. Configure o tipo do instrumento primeiro.');
       return;
     }
-    if (formData.dataVencimento <= formData.dataCalibracao) {
-      toast.error('Data de vencimento deve ser posterior à data da calibração');
+    
+    const tipo = getInstrumentTypeById(instrument.tipoInstrumentoId);
+    if (!tipo || !tipo.periodicidadeCalibracaoMeses) {
+      toast.error('Tipo de instrumento sem periodicidade definida. Configure a periodicidade em Tipos de Instrumento.');
       return;
     }
+
+    // Calcular data de vencimento automaticamente
+    const dataVencimento = addMonths(formData.dataCalibracao, tipo.periodicidadeCalibracaoMeses);
 
     const erro = parseFloat(formData.erro);
     const incerteza = parseFloat(formData.incerteza);
@@ -186,16 +239,15 @@ export default function CalibrationsPage() {
     }
 
     const now = new Date().toISOString();
-    const instrument = getInstrumentById(formData.instrumentoId);
 
     if (editingCalibration) {
-      // Editar
+      // Editar - NÃO permite editar vencimento
       updateCalibration(editingCalibration.id, {
         instrumentoId: formData.instrumentoId,
         laboratorio: formData.laboratorio.trim(),
         numeroCertificado: formData.numeroCertificado.trim() || undefined,
         dataCalibracao: formData.dataCalibracao.toISOString(),
-        dataVencimento: formData.dataVencimento.toISOString(),
+        dataVencimento: dataVencimento.toISOString(), // Recalculado
         erro: isNaN(erro) ? undefined : erro,
         incerteza: isNaN(incerteza) ? undefined : incerteza,
         ema: isNaN(ema) ? undefined : ema,
@@ -214,7 +266,7 @@ export default function CalibrationsPage() {
         laboratorio: formData.laboratorio.trim(),
         numeroCertificado: formData.numeroCertificado.trim() || undefined,
         dataCalibracao: formData.dataCalibracao.toISOString(),
-        dataVencimento: formData.dataVencimento.toISOString(),
+        dataVencimento: dataVencimento.toISOString(),
         erro: isNaN(erro) ? undefined : erro,
         incerteza: isNaN(incerteza) ? undefined : incerteza,
         ema: isNaN(ema) ? undefined : ema,
@@ -225,7 +277,7 @@ export default function CalibrationsPage() {
         dataCriacao: now,
       };
       addCalibration(newCalibration);
-      addLog('calibracao_registrada', `Calibração do instrumento "${instrument?.tag}" registrada - Resultado: ${resultado === 'conforme' ? 'Conforme' : 'Não conforme'}`, user?.nome || '', user?.id || '', formData.instrumentoId);
+      addLog('calibracao_registrada', `Calibração do instrumento "${instrument?.tag}" registrada - Vencimento: ${format(dataVencimento, 'dd/MM/yyyy')} - Resultado: ${resultado === 'conforme' ? 'Conforme' : 'Não conforme'}`, user?.nome || '', user?.id || '', formData.instrumentoId);
       markBackupOutdated();
       toast.success('Calibração registrada com sucesso!');
     }
@@ -278,6 +330,20 @@ export default function CalibrationsPage() {
     );
   };
 
+  const getDaysText = (dias: number | null) => {
+    if (dias === null) return '-';
+    if (dias < 0) {
+      return <span className="text-red-600 font-medium">Vencida há {Math.abs(dias)} dias</span>;
+    }
+    if (dias === 0) {
+      return <span className="text-red-600 font-medium">Vence hoje</span>;
+    }
+    if (dias <= 30) {
+      return <span className="text-yellow-600 font-medium">{dias} dias</span>;
+    }
+    return <span className="text-muted-foreground">{dias} dias</span>;
+  };
+
   const formatDate = (dateString: string) => {
     try {
       return format(parseISO(dateString), 'dd/MM/yyyy', { locale: ptBR });
@@ -285,6 +351,15 @@ export default function CalibrationsPage() {
       return '-';
     }
   };
+
+  // Verificar se instrumento selecionado pode receber calibração
+  const canSubmitCalibration = useMemo(() => {
+    if (!formData.instrumentoId) return false;
+    const instrument = getInstrumentById(formData.instrumentoId);
+    if (!instrument?.tipoInstrumentoId) return false;
+    const tipo = getInstrumentTypeById(instrument.tipoInstrumentoId);
+    return !!tipo?.periodicidadeCalibracaoMeses;
+  }, [formData.instrumentoId]);
 
   return (
     <div className="space-y-6">
@@ -306,7 +381,7 @@ export default function CalibrationsPage() {
 
       {/* Filters */}
       <div className="card-industrial p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div>
             <Label className="text-xs text-muted-foreground">Buscar</Label>
             <Input
@@ -344,6 +419,21 @@ export default function CalibrationsPage() {
               </SelectContent>
             </Select>
           </div>
+          <div>
+            <Label className="text-xs text-muted-foreground">Vencimento</Label>
+            <Select value={filterVencimento} onValueChange={setFilterVencimento}>
+              <SelectTrigger>
+                <SelectValue placeholder="Todos" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos</SelectItem>
+                <SelectItem value="vencidas">🔴 Vencidas</SelectItem>
+                <SelectItem value="30dias">🟡 Vence em até 30 dias</SelectItem>
+                <SelectItem value="60dias">🟠 Vence em até 60 dias</SelectItem>
+                <SelectItem value="90dias">🔵 Vence em até 90 dias</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       </div>
 
@@ -357,6 +447,7 @@ export default function CalibrationsPage() {
               <TableHead>Certificado</TableHead>
               <TableHead>Data Calibração</TableHead>
               <TableHead>Vencimento</TableHead>
+              <TableHead>Dias p/ Vencer</TableHead>
               <TableHead>Resultado</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="text-right">Ações</TableHead>
@@ -365,7 +456,7 @@ export default function CalibrationsPage() {
           <TableBody>
             {filteredCalibrations.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
                   <CalendarIcon className="w-8 h-8 mx-auto mb-2 opacity-50" />
                   Nenhuma calibração encontrada
                 </TableCell>
@@ -385,6 +476,7 @@ export default function CalibrationsPage() {
                     <TableCell className="font-mono text-sm">{calibration.numeroCertificado || '-'}</TableCell>
                     <TableCell>{formatDate(calibration.dataCalibracao)}</TableCell>
                     <TableCell>{formatDate(calibration.dataVencimento || calibration.proximaCalibracao || '')}</TableCell>
+                    <TableCell>{getDaysText(calibration.diasParaVencer)}</TableCell>
                     <TableCell>{getResultBadge(calibration.resultado)}</TableCell>
                     <TableCell>{getStatusBadge(calibration)}</TableCell>
                     <TableCell className="text-right">
@@ -429,8 +521,8 @@ export default function CalibrationsPage() {
             </DialogTitle>
             <DialogDescription>
               {editingCalibration 
-                ? 'Atualize as informações da calibração'
-                : 'Registre uma nova calibração de instrumento'
+                ? 'Atualize as informações da calibração. O vencimento será recalculado automaticamente.'
+                : 'Registre uma nova calibração. A data de vencimento será calculada automaticamente com base na periodicidade do tipo do instrumento.'
               }
             </DialogDescription>
           </DialogHeader>
@@ -455,6 +547,23 @@ export default function CalibrationsPage() {
                   ))}
                 </SelectContent>
               </Select>
+              
+              {/* Aviso se instrumento sem tipo/periodicidade */}
+              {formData.instrumentoId && !canSubmitCalibration && (
+                <Alert variant="destructive" className="mt-2">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>
+                    Este instrumento não possui tipo com periodicidade definida. Configure o tipo do instrumento primeiro.
+                  </AlertDescription>
+                </Alert>
+              )}
+              
+              {/* Info da periodicidade */}
+              {formData.instrumentoId && selectedInstrumentPeriodicity && (
+                <p className="text-xs text-muted-foreground mt-1">
+                  Periodicidade: <span className="font-medium text-primary">{selectedInstrumentPeriodicity} meses</span>
+                </p>
+              )}
             </div>
 
             {/* Laboratório e Certificado */}
@@ -480,7 +589,7 @@ export default function CalibrationsPage() {
               </div>
             </div>
 
-            {/* Datas */}
+            {/* Data da Calibração e Vencimento Calculado */}
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label>Data da Calibração *</Label>
@@ -512,33 +621,22 @@ export default function CalibrationsPage() {
                 </Popover>
               </div>
               <div>
-                <Label>Data de Vencimento *</Label>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button
-                      variant="outline"
-                      className={cn(
-                        "w-full justify-start text-left font-normal",
-                        !formData.dataVencimento && "text-muted-foreground"
-                      )}
-                    >
-                      <CalendarIcon className="mr-2 h-4 w-4" />
-                      {formData.dataVencimento 
-                        ? format(formData.dataVencimento, "dd/MM/yyyy", { locale: ptBR })
-                        : "Selecione..."
-                      }
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0" align="start">
-                    <Calendar
-                      mode="single"
-                      selected={formData.dataVencimento}
-                      onSelect={(date) => setFormData(prev => ({ ...prev, dataVencimento: date }))}
-                      initialFocus
-                      className={cn("p-3 pointer-events-auto")}
-                    />
-                  </PopoverContent>
-                </Popover>
+                <Label>Vencimento (automático)</Label>
+                <div className={cn(
+                  "h-10 px-3 py-2 rounded-md border bg-muted text-sm flex items-center",
+                  calculatedVencimento ? "text-foreground font-medium" : "text-muted-foreground"
+                )}>
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {calculatedVencimento 
+                    ? format(calculatedVencimento, "dd/MM/yyyy", { locale: ptBR })
+                    : "Calculado automaticamente"
+                  }
+                </div>
+                {calculatedVencimento && selectedInstrumentPeriodicity && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    +{selectedInstrumentPeriodicity} meses a partir da calibração
+                  </p>
+                )}
               </div>
             </div>
 
@@ -548,16 +646,21 @@ export default function CalibrationsPage() {
                 <AlertTriangle className="w-4 h-4" />
                 Dados Metrológicos
               </h4>
-              <div className="grid grid-cols-3 gap-4">
+              <p className="text-xs text-muted-foreground">
+                Preencha para cálculo automático de conformidade: |Erro| + Incerteza ≤ EMA
+              </p>
+              
+              <div className="grid grid-cols-3 gap-3">
                 <div>
                   <Label htmlFor="erro">Erro</Label>
                   <Input
                     id="erro"
                     type="number"
-                    step="any"
+                    step="0.001"
                     value={formData.erro}
                     onChange={(e) => setFormData(prev => ({ ...prev, erro: e.target.value }))}
-                    placeholder="Ex: 0.02"
+                    placeholder="0.000"
+                    className="font-mono"
                   />
                 </div>
                 <div>
@@ -565,11 +668,11 @@ export default function CalibrationsPage() {
                   <Input
                     id="incerteza"
                     type="number"
-                    step="any"
-                    min="0"
+                    step="0.001"
                     value={formData.incerteza}
                     onChange={(e) => setFormData(prev => ({ ...prev, incerteza: e.target.value }))}
-                    placeholder="Ex: 0.01"
+                    placeholder="0.000"
+                    className="font-mono"
                   />
                 </div>
                 <div>
@@ -577,68 +680,57 @@ export default function CalibrationsPage() {
                   <Input
                     id="ema"
                     type="number"
-                    step="any"
-                    min="0"
+                    step="0.001"
                     value={formData.ema}
                     onChange={(e) => setFormData(prev => ({ ...prev, ema: e.target.value }))}
-                    placeholder="Ex: 0.05"
+                    placeholder="0.000"
+                    className="font-mono"
                   />
                 </div>
               </div>
-              
-              {/* Resultado automático */}
+
+              {/* Resultado calculado */}
               {conformidadeCalculada && (
-                <div className={cn(
-                  "p-3 rounded-lg flex items-center gap-2",
-                  conformidadeCalculada === 'conforme' 
-                    ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"
-                    : "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400"
-                )}>
+                <div className="flex items-center gap-2 pt-2 border-t">
+                  <span className="text-sm">Resultado calculado:</span>
                   {conformidadeCalculada === 'conforme' ? (
-                    <>
-                      <CheckCircle2 className="w-5 h-5" />
-                      <div>
-                        <p className="font-medium">✅ Conforme</p>
-                        <p className="text-xs">|Erro| + Incerteza ≤ EMA</p>
-                      </div>
-                    </>
+                    <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">
+                      <CheckCircle2 className="w-3 h-3 mr-1" />
+                      Conforme
+                    </Badge>
                   ) : (
-                    <>
-                      <XCircle className="w-5 h-5" />
-                      <div>
-                        <p className="font-medium">❌ Não conforme</p>
-                        <p className="text-xs">|Erro| + Incerteza &gt; EMA</p>
-                      </div>
-                    </>
+                    <Badge className="bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400">
+                      <XCircle className="w-3 h-3 mr-1" />
+                      Não conforme
+                    </Badge>
                   )}
                 </div>
               )}
             </div>
 
-            {/* Custo */}
-            <div>
-              <Label htmlFor="custo">Custo (R$)</Label>
-              <Input
-                id="custo"
-                type="number"
-                step="0.01"
-                min="0"
-                value={formData.custo}
-                onChange={(e) => setFormData(prev => ({ ...prev, custo: e.target.value }))}
-                placeholder="Ex: 150.00"
-              />
-            </div>
-
-            {/* Observações */}
-            <div>
-              <Label htmlFor="observacoes">Observações</Label>
-              <Textarea
-                id="observacoes"
-                value={formData.observacoes}
-                onChange={(e) => setFormData(prev => ({ ...prev, observacoes: e.target.value }))}
-                placeholder="Comentários técnicos..."
-                rows={3}
-              />
+            {/* Custo e Observações */}
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label htmlFor="custo">Custo (R$)</Label>
+                <Input
+                  id="custo"
+                  type="number"
+                  step="0.01"
+                  value={formData.custo}
+                  onChange={(e) => setFormData(prev => ({ ...prev, custo: e.target.value }))}
+                  placeholder="0.00"
+                />
+              </div>
+              <div>
+                <Label htmlFor="observacoes">Observações</Label>
+                <Textarea
+                  id="observacoes"
+                  value={formData.observacoes}
+                  onChange={(e) => setFormData(prev => ({ ...prev, observacoes: e.target.value }))}
+                  placeholder="Observações..."
+                  rows={2}
+                />
+              </div>
             </div>
           </div>
 
@@ -646,18 +738,18 @@ export default function CalibrationsPage() {
             <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
               Cancelar
             </Button>
-            <Button onClick={handleSubmit}>
-              {editingCalibration ? 'Salvar' : 'Registrar'}
+            <Button onClick={handleSubmit} disabled={!canSubmitCalibration}>
+              {editingCalibration ? 'Salvar' : 'Registrar Calibração'}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation Dialog */}
+      {/* Delete Confirmation */}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Confirmar exclusão</AlertDialogTitle>
+            <AlertDialogTitle>Confirmar Exclusão</AlertDialogTitle>
             <AlertDialogDescription>
               Tem certeza que deseja remover esta calibração? Esta ação não pode ser desfeita.
             </AlertDialogDescription>

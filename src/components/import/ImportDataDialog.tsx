@@ -22,7 +22,7 @@ import {
 } from '@/lib/storage';
 import { markBackupOutdated } from '@/lib/backupStatus';
 import { calculateConformity } from '@/lib/calibration';
-import type { Instrument, InstrumentType, InstrumentStatus, MeasurementUnit, Location, LocationType, InstrumentTechnology, Calibration, CalibrationResult } from '@/types';
+import type { Instrument, InstrumentCategory, InstrumentStatus, MeasurementUnit, Location, LocationType, InstrumentTechnology, Calibration, CalibrationResult } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 
@@ -66,7 +66,7 @@ interface ImportResult {
   instrumentosCriados: number;
 }
 
-const VALID_TYPES: InstrumentType[] = ['dimensional', 'massa', 'pressao', 'temperatura', 'torque', 'eletrico', 'outro'];
+const VALID_CATEGORIES: InstrumentCategory[] = ['dimensional', 'massa', 'pressao', 'temperatura', 'torque', 'eletrico', 'outro'];
 const VALID_STATUSES: InstrumentStatus[] = ['disponivel', 'em_uso', 'calibracao', 'manutencao', 'inativo'];
 const VALID_LOCATION_TYPES: LocationType[] = ['maquina', 'setor'];
 
@@ -385,10 +385,10 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
         }
       }
       
-      // Normalize type
-      let tipo: InstrumentType = 'outro';
-      if (VALID_TYPES.includes(item.tipo as InstrumentType)) {
-        tipo = item.tipo as InstrumentType;
+      // Normalize category
+      let categoria: InstrumentCategory = 'outro';
+      if (VALID_CATEGORIES.includes(item.tipo as InstrumentCategory)) {
+        categoria = item.tipo as InstrumentCategory;
       }
       
       // Normalize status
@@ -414,7 +414,8 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
         id: generateId(),
         tag: item.codigo,
         nome: item.descricao,
-        tipo,
+        tipoInstrumentoId: '', // Will need to be set after type creation
+        categoria,
         status,
         fabricante: item.fabricante || '',
         unidadeMedicao: (item.unidade as MeasurementUnit) || 'outro',

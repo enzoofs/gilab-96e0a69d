@@ -12,7 +12,8 @@ import type {
   BackupData,
   LogAction,
   Location,
-  Exchange
+  Exchange,
+  InstrumentType
 } from '@/types';
 
 // Chaves do localStorage
@@ -27,6 +28,7 @@ const STORAGE_KEYS = {
   SESSION: 'app_session',
   LOCAIS: 'app_locais',
   TROCAS: 'app_trocas',
+  TIPOS_INSTRUMENTO: 'app_tipos_instrumento',
 } as const;
 
 // Configuração padrão do sistema
@@ -382,6 +384,44 @@ export function getExchangesByLocation(localId: string): Exchange[] {
   return getExchanges().filter(e => e.localId === localId);
 }
 
+// ============= TIPOS DE INSTRUMENTO =============
+
+export function getInstrumentTypes(): InstrumentType[] {
+  return getFromStorage<InstrumentType[]>(STORAGE_KEYS.TIPOS_INSTRUMENTO, []);
+}
+
+export function saveInstrumentTypes(types: InstrumentType[]): void {
+  saveToStorage(STORAGE_KEYS.TIPOS_INSTRUMENTO, types);
+}
+
+export function getInstrumentTypeById(id: string): InstrumentType | undefined {
+  return getInstrumentTypes().find(t => t.id === id);
+}
+
+export function getInstrumentTypeByName(nome: string): InstrumentType | undefined {
+  return getInstrumentTypes().find(t => t.nome.toLowerCase() === nome.toLowerCase());
+}
+
+export function addInstrumentType(type: InstrumentType): void {
+  const types = getInstrumentTypes();
+  types.push(type);
+  saveInstrumentTypes(types);
+}
+
+export function updateInstrumentType(id: string, updates: Partial<InstrumentType>): void {
+  const types = getInstrumentTypes();
+  const index = types.findIndex(t => t.id === id);
+  if (index !== -1) {
+    types[index] = { ...types[index], ...updates, dataAtualizacao: new Date().toISOString() };
+    saveInstrumentTypes(types);
+  }
+}
+
+export function deleteInstrumentType(id: string): void {
+  // Soft delete - apenas desativa
+  updateInstrumentType(id, { ativo: false });
+}
+
 // ============= BACKUP =============
 
 export function createBackup(): BackupData {
@@ -397,6 +437,7 @@ export function createBackup(): BackupData {
     logs: getLogs(),
     locais: getLocations(),
     trocas: getExchanges(),
+    tiposInstrumento: getInstrumentTypes(),
     configuracoes: config,
   };
 }
@@ -512,6 +553,7 @@ export function clearAllData(): void {
   localStorage.removeItem(STORAGE_KEYS.CONFIG);
   localStorage.removeItem(STORAGE_KEYS.LOCAIS);
   localStorage.removeItem(STORAGE_KEYS.TROCAS);
+  localStorage.removeItem(STORAGE_KEYS.TIPOS_INSTRUMENTO);
   // NÃO remove SESSION para permitir restauração por usuário logado
 }
 
@@ -581,6 +623,11 @@ export function restoreBackup(backup: BackupData, mode: 'replace' | 'merge'): vo
     // 2.3 - LOCAIS (CRÍTICO: deve vir antes de instrumentos)
     if (backup.locais && Array.isArray(backup.locais)) {
       localStorage.setItem(STORAGE_KEYS.LOCAIS, JSON.stringify(backup.locais));
+    }
+
+    // 2.3.1 - TIPOS DE INSTRUMENTO (deve vir antes de instrumentos)
+    if (backup.tiposInstrumento && Array.isArray(backup.tiposInstrumento)) {
+      localStorage.setItem(STORAGE_KEYS.TIPOS_INSTRUMENTO, JSON.stringify(backup.tiposInstrumento));
     }
 
     // 2.4 - INSTRUMENTOS (estado base, sem localAtualId - será recalculado)
@@ -667,6 +714,13 @@ export function restoreBackup(backup: BackupData, mode: 'replace' | 'merge'): vo
       if (!existingMaintenances.find(e => e.id === m.id)) existingMaintenances.push(m);
     });
     saveMaintenances(existingMaintenances);
+    
+    // Tipos de Instrumento
+    const existingTypes = getInstrumentTypes();
+    backup.tiposInstrumento?.forEach(t => {
+      if (!existingTypes.find(e => e.id === t.id)) existingTypes.push(t);
+    });
+    saveInstrumentTypes(existingTypes);
     
     // Reaplicar trocas para reconstruir estado
     reapplyExchangesToInstruments();

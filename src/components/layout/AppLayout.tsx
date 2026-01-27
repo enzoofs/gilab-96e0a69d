@@ -4,7 +4,7 @@ import { useBackup } from '@/contexts/BackupContext';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { Gauge, Package, Calendar, ArrowLeftRight, Wrench, Users, FileText, Settings, LogOut, Menu, MapPin } from 'lucide-react';
+import { Gauge, Package, Calendar, ArrowLeftRight, Wrench, Users, FileText, Settings, LogOut, Menu, MapPin, Ruler } from 'lucide-react';
 import LogoutConfirmDialog from '@/components/LogoutConfirmDialog';
 import type { UserRole } from '@/types';
 
@@ -22,6 +22,7 @@ interface NavItem {
 const navItems: NavItem[] = [
   { href: '/', label: 'Dashboard', icon: Gauge, roles: ['admin', 'operador', 'espectador'] },
   { href: '/instrumentos', label: 'Instrumentos', icon: Package, roles: ['admin', 'operador', 'espectador'] },
+  { href: '/tipos-instrumento', label: 'Tipos', icon: Ruler, roles: ['admin', 'operador'] },
   { href: '/locais', label: 'Locais', icon: MapPin, roles: ['admin', 'operador'] },
   { href: '/trocas', label: 'Trocas', icon: ArrowLeftRight, roles: ['admin', 'operador'] },
   { href: '/calibracoes', label: 'Calibrações', icon: Calendar, roles: ['admin', 'operador'] },

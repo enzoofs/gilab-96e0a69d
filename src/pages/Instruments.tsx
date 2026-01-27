@@ -1,10 +1,10 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { getInstruments, getLocations, addInstrument, updateInstrument, generateId, addLog, getLocationById } from '@/lib/storage';
+import { getInstruments, getLocations, getInstrumentTypes, addInstrument, updateInstrument, generateId, addLog, getLocationById, getInstrumentTypeById } from '@/lib/storage';
 import { markBackupOutdated } from '@/lib/backupStatus';
 import { getCalibrationInfo, CALIBRATION_STATUS_CONFIG } from '@/lib/calibration';
-import type { Instrument, InstrumentType, InstrumentStatus, Location, MeasurementUnit, InstrumentTechnology } from '@/types';
+import type { Instrument, InstrumentType, InstrumentCategory, InstrumentStatus, Location, MeasurementUnit, InstrumentTechnology } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -20,7 +20,7 @@ import ImportDataDialog from '@/components/import/ImportDataDialog';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
-const INSTRUMENT_TYPES: { value: InstrumentType; label: string }[] = [
+const INSTRUMENT_CATEGORIES: { value: InstrumentCategory; label: string }[] = [
   { value: 'dimensional', label: 'Dimensional' },
   { value: 'massa', label: 'Massa' },
   { value: 'pressao', label: 'Pressão' },
@@ -61,6 +61,7 @@ export default function InstrumentsPage() {
   const navigate = useNavigate();
   const [instruments, setInstruments] = useState<Instrument[]>(getInstruments());
   const [locations] = useState<Location[]>(getLocations().filter(l => l.ativo));
+  const [instrumentTypes] = useState<InstrumentType[]>(getInstrumentTypes().filter(t => t.ativo));
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingInstrument, setEditingInstrument] = useState<Instrument | null>(null);
   const [isExchangeDialogOpen, setIsExchangeDialogOpen] = useState(false);
@@ -86,7 +87,7 @@ export default function InstrumentsPage() {
   const [formData, setFormData] = useState({
     tag: '',
     nome: '',
-    tipo: 'dimensional' as InstrumentType,
+    tipoInstrumentoId: '',
     localAtualId: '',
     status: 'disponivel' as InstrumentStatus,
     observacoes: '',
@@ -110,7 +111,7 @@ export default function InstrumentsPage() {
     return instrumentsWithCalibration.filter(instrument => {
       const matchLocal = filterLocal === 'all' || instrument.localAtualId === filterLocal;
       const matchStatus = filterStatus === 'all' || instrument.status === filterStatus;
-      const matchTipo = filterTipo === 'all' || instrument.tipo === filterTipo;
+      const matchTipo = filterTipo === 'all' || instrument.tipoInstrumentoId === filterTipo;
       const matchFaixa = filterFaixa === 'all' || 
         (filterFaixa === 'sem_faixa' ? !instrument.faixa?.trim() : instrument.faixa === filterFaixa);
       const matchCalibracao = filterCalibracao === 'all' || instrument.calibrationInfo.status === filterCalibracao;
@@ -132,7 +133,7 @@ export default function InstrumentsPage() {
     setFormData({
       tag: '',
       nome: '',
-      tipo: 'dimensional',
+      tipoInstrumentoId: instrumentTypes[0]?.id || '',
       localAtualId: '',
       status: 'disponivel',
       observacoes: '',
@@ -149,7 +150,7 @@ export default function InstrumentsPage() {
     setFormData({
       tag: instrument.tag,
       nome: instrument.nome,
-      tipo: instrument.tipo,
+      tipoInstrumentoId: instrument.tipoInstrumentoId || '',
       localAtualId: instrument.localAtualId || '',
       status: instrument.status,
       observacoes: instrument.observacoes || '',
@@ -170,6 +171,10 @@ export default function InstrumentsPage() {
       toast.error('Nome é obrigatório');
       return;
     }
+    if (!formData.tipoInstrumentoId) {
+      toast.error('Tipo de instrumento é obrigatório');
+      return;
+    }
 
     const now = new Date().toISOString();
 
@@ -178,7 +183,7 @@ export default function InstrumentsPage() {
       updateInstrument(editingInstrument.id, {
         tag: formData.tag.trim(),
         nome: formData.nome.trim(),
-        tipo: formData.tipo,
+        tipoInstrumentoId: formData.tipoInstrumentoId,
         localAtualId: formData.localAtualId || undefined,
         status: formData.status,
         observacoes: formData.observacoes.trim() || undefined,
@@ -203,7 +208,7 @@ export default function InstrumentsPage() {
         id: generateId(),
         tag: formData.tag.trim(),
         nome: formData.nome.trim(),
-        tipo: formData.tipo,
+        tipoInstrumentoId: formData.tipoInstrumentoId,
         localAtualId: formData.localAtualId || undefined,
         status: formData.status,
         observacoes: formData.observacoes.trim() || undefined,
@@ -211,7 +216,7 @@ export default function InstrumentsPage() {
         faixa: formData.faixa.trim() || undefined,
         tecnologia: formData.tecnologia || undefined,
         unidadeMedicao: formData.unidadeMedicao,
-        requerCalibracao: false,
+        requerCalibracao: true, // Agora é obrigatório
         dataCriacao: now,
         dataAtualizacao: now,
       };
@@ -240,8 +245,10 @@ export default function InstrumentsPage() {
     return location?.nome || '-';
   };
 
-  const getTypeLabel = (tipo: InstrumentType) => {
-    return INSTRUMENT_TYPES.find(t => t.value === tipo)?.label || tipo;
+  const getTypeName = (tipoId?: string) => {
+    if (!tipoId) return '-';
+    const tipo = getInstrumentTypeById(tipoId);
+    return tipo?.nome || '-';
   };
 
   return (
@@ -323,9 +330,9 @@ export default function InstrumentsPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todos</SelectItem>
-                {INSTRUMENT_TYPES.map(tipo => (
-                  <SelectItem key={tipo.value} value={tipo.value}>
-                    {tipo.label}
+                {instrumentTypes.map(tipo => (
+                  <SelectItem key={tipo.id} value={tipo.id}>
+                    {tipo.nome}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -399,7 +406,7 @@ export default function InstrumentsPage() {
                   <TableRow key={instrument.id}>
                     <TableCell className="font-mono font-medium">{instrument.tag}</TableCell>
                     <TableCell>{instrument.nome}</TableCell>
-                    <TableCell>{getTypeLabel(instrument.tipo)}</TableCell>
+                    <TableCell>{getTypeName(instrument.tipoInstrumentoId)}</TableCell>
                     <TableCell className="text-muted-foreground">{instrument.faixa || '-'}</TableCell>
                     <TableCell>{getLocationName(instrument.localAtualId)}</TableCell>
                     <TableCell>{getStatusBadge(instrument.status)}</TableCell>
@@ -498,20 +505,24 @@ export default function InstrumentsPage() {
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label htmlFor="tipo">Tipo *</Label>
+                <Label htmlFor="tipoInstrumentoId">Tipo de Instrumento *</Label>
                 <Select
-                  value={formData.tipo}
-                  onValueChange={(value: InstrumentType) => setFormData(prev => ({ ...prev, tipo: value }))}
+                  value={formData.tipoInstrumentoId}
+                  onValueChange={(value) => setFormData(prev => ({ ...prev, tipoInstrumentoId: value }))}
                 >
                   <SelectTrigger>
-                    <SelectValue />
+                    <SelectValue placeholder="Selecione o tipo..." />
                   </SelectTrigger>
                   <SelectContent>
-                    {INSTRUMENT_TYPES.map(tipo => (
-                      <SelectItem key={tipo.value} value={tipo.value}>
-                        {tipo.label}
-                      </SelectItem>
-                    ))}
+                    {instrumentTypes.length === 0 ? (
+                      <SelectItem value="none" disabled>Cadastre um tipo primeiro</SelectItem>
+                    ) : (
+                      instrumentTypes.map(tipo => (
+                        <SelectItem key={tipo.id} value={tipo.id}>
+                          {tipo.nome} ({tipo.periodicidadeCalibracaoMeses} meses)
+                        </SelectItem>
+                      ))
+                    )}
                   </SelectContent>
                 </Select>
               </div>
