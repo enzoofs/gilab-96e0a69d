@@ -120,6 +120,30 @@ export function addInstrument(instrument: Instrument): void {
   saveInstruments(instruments);
 }
 
+/**
+ * Adiciona múltiplos instrumentos de uma vez (batch)
+ * Mais eficiente e seguro que chamar addInstrument individualmente
+ */
+export function addInstrumentsBatch(newInstruments: Instrument[]): { saved: number; total: number } {
+  if (newInstruments.length === 0) {
+    return { saved: 0, total: 0 };
+  }
+  
+  const beforeCount = getInstruments().length;
+  const instruments = getInstruments();
+  instruments.push(...newInstruments);
+  saveInstruments(instruments);
+  
+  // Validação pós-salvamento
+  const afterCount = getInstruments().length;
+  const expectedCount = beforeCount + newInstruments.length;
+  
+  return { 
+    saved: afterCount - beforeCount, 
+    total: newInstruments.length 
+  };
+}
+
 export function updateInstrument(id: string, updates: Partial<Instrument>): void {
   const instruments = getInstruments();
   const index = instruments.findIndex(i => i.id === id);

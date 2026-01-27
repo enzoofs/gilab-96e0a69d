@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Upload, FileSpreadsheet, AlertCircle, CheckCircle2, X, MapPin, Package, Download } from 'lucide-react';
 import { 
   getInstrumentByTag, 
-  addInstrument, 
+  addInstrumentsBatch, 
   generateId, 
   getLocations, 
   addLog, 
@@ -64,6 +64,10 @@ interface ParsedInstrument {
 interface ImportResult {
   locaisCriados: number;
   instrumentosCriados: number;
+  instrumentosFalharam: number;
+  erros: string[];
+  storageKey: string;
+  totalRegistros: number;
 }
 
 const VALID_CATEGORIES: InstrumentCategory[] = ['dimensional', 'massa', 'pressao', 'temperatura', 'torque', 'eletrico', 'outro'];
@@ -340,7 +344,7 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
     
     const now = new Date().toISOString();
     let locaisCriados = 0;
-    let instrumentosCriados = 0;
+    const erros: string[] = [];
     
     // Map to store new location IDs by name
     const newLocationMap = new Map<string, string>();
@@ -366,9 +370,23 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
       addLog('local_criado', `Local "${item.nome}" criado via importação`, user.nome, user.id);
     }
     
-    // 2. Create valid instruments
+    // Collect errors from invalid items
+    const invalidLocations = parsedLocations.filter(p => !p.valid);
+    invalidLocations.slice(0, 5).forEach(item => {
+      erros.push(`Linha ${item.rowNumber} (Local): ${item.error}`);
+    });
+    
+    // 2. Build valid instruments array
     const existingLocations = getLocations(); // Re-fetch to include newly created
     const validInstruments = parsedInstruments.filter(p => p.valid);
+    const invalidInstruments = parsedInstruments.filter(p => !p.valid);
+    
+    // Collect errors from invalid instruments
+    invalidInstruments.slice(0, 5).forEach(item => {
+      erros.push(`Linha ${item.rowNumber} (Instrumento): ${item.error}`);
+    });
+    
+    const instrumentsToSave: Instrument[] = [];
     
     for (const item of validInstruments) {
       // Find location ID
@@ -428,17 +446,37 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
         dataAtualizacao: now,
       };
       
-      addInstrument(instrument);
-      instrumentosCriados++;
-      
-      addLog('instrumento_criado', `Instrumento "${item.codigo}" criado via importação`, user.nome, user.id, instrument.id);
+      instrumentsToSave.push(instrument);
+    }
+    
+    // 3. Save all instruments in batch
+    const saveResult = addInstrumentsBatch(instrumentsToSave);
+    
+    // Log each instrument creation
+    instrumentsToSave.forEach(instrument => {
+      addLog('instrumento_criado', `Instrumento "${instrument.tag}" criado via importação`, user.nome, user.id, instrument.id);
+    });
+    
+    // Verify persistence
+    const finalCount = getInstruments().length;
+    
+    // Check if save failed
+    if (saveResult.saved !== saveResult.total) {
+      erros.unshift(`⚠️ Falha ao salvar: esperado ${saveResult.total}, salvo ${saveResult.saved}`);
     }
     
     // Mark backup as outdated
     markBackupOutdated();
     
     setIsLoading(false);
-    setImportResult({ locaisCriados, instrumentosCriados });
+    setImportResult({ 
+      locaisCriados, 
+      instrumentosCriados: saveResult.saved,
+      instrumentosFalharam: invalidInstruments.length,
+      erros,
+      storageKey: 'app_instrumentos',
+      totalRegistros: finalCount
+    });
   };
 
   const handleDownloadBackup = () => {
@@ -492,17 +530,44 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
               <Alert className="border-green-500 bg-green-500/10">
                 <CheckCircle2 className="h-4 w-4 text-green-500" />
                 <AlertDescription className="text-green-700 dark:text-green-400">
-                  <strong>Importação concluída com sucesso!</strong>
+                  <strong>Importação concluída!</strong>
                   <ul className="mt-2 list-disc list-inside">
                     {importResult.locaisCriados > 0 && (
                       <li>{importResult.locaisCriados} local(is) criado(s)</li>
                     )}
                     {importResult.instrumentosCriados > 0 && (
-                      <li>{importResult.instrumentosCriados} instrumento(s) criado(s)</li>
+                      <li>{importResult.instrumentosCriados} instrumento(s) importado(s)</li>
+                    )}
+                    {importResult.instrumentosFalharam > 0 && (
+                      <li className="text-amber-600">{importResult.instrumentosFalharam} instrumento(s) inválido(s) descartado(s)</li>
                     )}
                   </ul>
                 </AlertDescription>
               </Alert>
+              
+              {/* Storage confirmation */}
+              <Alert className="border-blue-500 bg-blue-500/10">
+                <Package className="h-4 w-4 text-blue-500" />
+                <AlertDescription className="text-blue-700 dark:text-blue-400">
+                  <strong>Instrumentos salvos em:</strong> <code className="bg-muted px-1 rounded">{importResult.storageKey}</code>
+                  <span className="ml-2">({importResult.totalRegistros} registros totais)</span>
+                </AlertDescription>
+              </Alert>
+              
+              {/* Errors list */}
+              {importResult.erros.length > 0 && (
+                <Alert variant="destructive" className="bg-destructive/10">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>
+                    <strong>Itens não importados:</strong>
+                    <ul className="mt-2 text-sm space-y-1 max-h-32 overflow-y-auto">
+                      {importResult.erros.map((erro, idx) => (
+                        <li key={idx} className="text-xs">{erro}</li>
+                      ))}
+                    </ul>
+                  </AlertDescription>
+                </Alert>
+              )}
               
               <Alert>
                 <AlertCircle className="h-4 w-4" />
