@@ -21,7 +21,12 @@ export interface InstrumentType {
   id: string;
   nome: string;
   categoria: InstrumentCategory;
-  periodicidadeCalibracaoMeses: number;
+  unidadeMedicao: MeasurementUnit;
+  faixaTrabalho: string;
+  resolucao?: string;
+  erroMaximoAdmissivel?: number;
+  periodicidadeCalibracaoMeses?: number;
+  requerCalibracao: boolean;
   descricao?: string;
   ativo: boolean;
   dataCriacao: string;
