@@ -48,20 +48,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     checkAuth();
+  }, [checkAuth]);
+
+  // Verifica sessão a cada minuto (separate effect to avoid infinite loop)
+  useEffect(() => {
+    if (!user) return;
     
-    // Verifica sessão a cada minuto
     const interval = setInterval(() => {
-      if (user) {
-        const { valid } = checkSession();
-        if (!valid) {
-          setUser(null);
-          setSessionExpiry(null);
-        }
+      const { valid } = checkSession();
+      if (!valid) {
+        setUser(null);
+        setSessionExpiry(null);
       }
     }, 60000);
     
     return () => clearInterval(interval);
-  }, [checkAuth, user]);
+  }, [user]);
 
   // Detector de atividade para renovar sessão
   useEffect(() => {

@@ -7,13 +7,13 @@ export type UserRole = 'admin' | 'operador' | 'espectador';
 export type InstrumentStatus = 'disponivel' | 'em_uso' | 'calibracao' | 'manutencao' | 'inativo';
 
 // Categoria de instrumento (usado para agrupamento visual)
-export type InstrumentCategory = 'dimensional' | 'massa' | 'pressao' | 'temperatura' | 'torque' | 'eletrico' | 'outro';
+export type InstrumentCategory = 'dimensional' | 'massa' | 'pressao' | 'temperatura' | 'torque' | 'eletrico' | 'magnetico' | 'outro';
 
 // Tecnologia do instrumento
 export type InstrumentTechnology = 'analogico' | 'digital';
 
 // Unidades de medição
-export type MeasurementUnit = 'mm' | 'cm' | 'm' | 'kg' | 'g' | 'bar' | 'psi' | '°C' | '°F' | 'N' | 'Nm' | 'V' | 'A' | 'Ω' | 'outro';
+export type MeasurementUnit = 'mm' | 'cm' | 'm' | 'kg' | 'g' | 'bar' | 'psi' | '°C' | '°F' | 'N' | 'Nm' | 'V' | 'A' | 'Ω' | 'G' | 'outro';
 
 // ============= TIPOS DE INSTRUMENTO (CADASTRO COM PERIODICIDADE) =============
 
