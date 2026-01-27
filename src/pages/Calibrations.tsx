@@ -26,10 +26,11 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { toast } from 'sonner';
-import { Plus, Pencil, Trash2, Calendar as CalendarIcon, CheckCircle2, XCircle, AlertTriangle, AlertCircle } from 'lucide-react';
+import { Plus, Pencil, Trash2, Calendar as CalendarIcon, CheckCircle2, XCircle, AlertTriangle, AlertCircle, Upload } from 'lucide-react';
 import { format, parseISO, addMonths, differenceInDays } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
+import ImportCalibrationsDialog from '@/components/calibrations/ImportCalibrationsDialog';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -46,6 +47,7 @@ export default function CalibrationsPage() {
   const [calibrations, setCalibrations] = useState<Calibration[]>(getCalibrations());
   const [instruments] = useState<Instrument[]>(getInstruments());
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
   const [editingCalibration, setEditingCalibration] = useState<Calibration | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [calibrationToDelete, setCalibrationToDelete] = useState<Calibration | null>(null);
@@ -371,10 +373,16 @@ export default function CalibrationsPage() {
         </div>
         <div className="flex gap-2">
           {canEdit && (
-            <Button onClick={openCreateDialog}>
-              <Plus className="w-4 h-4 mr-2" />
-              Nova Calibração
-            </Button>
+            <>
+              <Button variant="outline" onClick={() => setIsImportDialogOpen(true)}>
+                <Upload className="w-4 h-4 mr-2" />
+                Importar
+              </Button>
+              <Button onClick={openCreateDialog}>
+                <Plus className="w-4 h-4 mr-2" />
+                Nova Calibração
+              </Button>
+            </>
           )}
         </div>
       </div>
@@ -762,6 +770,13 @@ export default function CalibrationsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Import Dialog */}
+      <ImportCalibrationsDialog
+        open={isImportDialogOpen}
+        onOpenChange={setIsImportDialogOpen}
+        onSuccess={refreshCalibrations}
+      />
     </div>
   );
 }
