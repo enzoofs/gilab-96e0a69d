@@ -1,0 +1,258 @@
+// ============= TIPOS DO SISTEMA DE GESTÃO DE INSTRUMENTOS =============
+
+// Perfis de usuário (espectador = auto-cadastro)
+export type UserRole = 'admin' | 'operador' | 'espectador';
+
+// Status do instrumento (atualizado)
+export type InstrumentStatus = 'disponivel' | 'em_uso' | 'calibracao' | 'manutencao' | 'inativo';
+
+// Tipo de instrumento
+export type InstrumentType = 'dimensional' | 'massa' | 'pressao' | 'temperatura' | 'torque' | 'eletrico' | 'outro';
+
+// Tecnologia do instrumento
+export type InstrumentTechnology = 'analogico' | 'digital';
+
+// Unidades de medição
+export type MeasurementUnit = 'mm' | 'cm' | 'm' | 'kg' | 'g' | 'bar' | 'psi' | '°C' | '°F' | 'N' | 'Nm' | 'V' | 'A' | 'Ω' | 'outro';
+
+// Resultado de calibração (conformidade metrológica)
+export type CalibrationResult = 'conforme' | 'nao_conforme';
+
+// Status da calibração do instrumento
+export type CalibrationStatus = 'valida' | 'vence_em_breve' | 'vencida' | 'nao_conforme' | 'sem_calibracao';
+
+// Tipo de manutenção
+export type MaintenanceType = 'preventiva' | 'corretiva' | 'revisao' | 'ajuste';
+
+// Status pós-manutenção
+export type MaintenanceStatus = 'liberado' | 'nova_intervencao' | 'descartado';
+
+// Condições de devolução
+export type ReturnCondition = 'perfeito' | 'com_ressalvas' | 'necessita_manutencao';
+
+// Tipo de local
+export type LocationType = 'maquina' | 'setor';
+
+// Destino de saída para troca
+export type ExitDestination = 'disponivel' | 'calibracao' | 'manutencao';
+
+// Tipos de ação para log (atualizado)
+export type LogAction =
+  | 'login_sucesso'
+  | 'login_falha'
+  | 'login_bloqueado'
+  | 'bloqueio_por_tentativas'
+  | 'usuario_bloqueado'
+  | 'usuario_desbloqueado'
+  | 'usuario_reativado'
+  | 'logout'
+  | 'sessao_expirada'
+  | 'instrumento_criado'
+  | 'instrumento_editado'
+  | 'instrumento_deletado'
+  | 'instrumento_status_mudou'
+  | 'instrumentos_importados'
+  | 'calibracao_registrada'
+  | 'calibracao_editada'
+  | 'calibracao_deletada'
+  | 'retirada_registrada'
+  | 'devolucao_registrada'
+  | 'movimentacao_editada'
+  | 'manutencao_registrada'
+  | 'manutencao_editada'
+  | 'usuario_criado'
+  | 'usuario_editado'
+  | 'usuario_desativado'
+  | 'usuario_ativado'
+  | 'perfil_alterado'
+  | 'senha_resetada'
+  | 'senha_alterada'
+  | 'backup_realizado'
+  | 'backup_restaurado'
+  | 'relatorio_exportado'
+  | 'dados_exportados'
+  | 'configuracao_alterada'
+  | 'acesso_negado'
+  | 'local_criado'
+  | 'local_editado'
+  | 'local_desativado'
+  | 'troca_instrumento'
+  | 'troca_registrada';
+
+// ============= INTERFACES =============
+
+export interface User {
+  id: string;
+  nome: string;
+  usuario: string;
+  email?: string;
+  senhaHash: string;
+  perfil: UserRole;
+  ativo: boolean;
+  forcarTrocaSenha: boolean;
+  dataCriacao: string;
+  ultimoAcesso?: string;
+}
+
+// Interface de Local
+export interface Location {
+  id: string;
+  nome: string;
+  tipo: LocationType;
+  descricao?: string;
+  ativo: boolean;
+  dataCriacao: string;
+  dataAtualizacao: string;
+}
+
+export interface Instrument {
+  id: string;
+  tag: string;
+  nome: string;
+  fabricante: string;
+  modelo?: string;
+  numeroSerie?: string;
+  unidadeMedicao: MeasurementUnit;
+  faixaMin?: number;
+  faixaMax?: number;
+  faixa?: string; // Ex: "0-150 mm" - campo texto livre
+  resolucao?: string;
+  classeExatidao?: string;
+  tipo: InstrumentType;
+  tecnologia?: InstrumentTechnology; // analogico | digital
+  localAtualId?: string; // Referência ao local atual
+  localizacao?: string;
+  departamento?: string;
+  responsavel?: string;
+  dataAquisicao?: string;
+  valorAquisicao?: number;
+  requerCalibracao: boolean;
+  periodicidadeMeses?: number;
+  laboratorioPreferencial?: string;
+  fotoBase64?: string;
+  manualBase64?: string;
+  observacoes?: string;
+  status: InstrumentStatus;
+  dataCriacao: string;
+  dataAtualizacao: string;
+}
+
+export interface Calibration {
+  id: string;
+  instrumentoId: string;
+  dataCalibracao: string;
+  dataVencimento: string;
+  laboratorio: string;
+  numeroCertificado?: string;
+  // Dados metrológicos
+  erro?: number;           // Erro de medição
+  incerteza?: number;      // Incerteza expandida
+  ema?: number;            // Erro Máximo Admissível
+  resultado: CalibrationResult;  // conforme | nao_conforme
+  certificadoBase64?: string;
+  observacoes?: string;
+  custo?: number;
+  usuarioId: string;
+  dataCriacao: string;
+  // Campo legado (compatibilidade)
+  proximaCalibracao?: string;
+}
+
+export interface Movement {
+  id: string;
+  instrumentoId: string;
+  tipo: 'retirada' | 'devolucao';
+  responsavel: string;
+  dataRetirada: string;
+  projetoOS?: string;
+  localUso?: string;
+  previsaoDevolucao?: string;
+  dataDevolucao?: string;
+  condicaoRetorno?: ReturnCondition;
+  observacoesRetirada?: string;
+  observacoesDevolucao?: string;
+  usuarioId: string;
+  dataCriacao: string;
+}
+
+export interface Maintenance {
+  id: string;
+  instrumentoId: string;
+  tipo: MaintenanceType;
+  dataManutencao: string;
+  descricaoProblema: string;
+  executadoPor: string;
+  empresaResponsavel?: string;
+  pecasTrocadas?: string;
+  custoTotal?: number;
+  statusPos: MaintenanceStatus;
+  comprovanteBase64?: string;
+  observacoes?: string;
+  usuarioId: string;
+  dataCriacao: string;
+}
+
+// Interface de Troca (evento único de movimentação)
+export interface Exchange {
+  id: string;
+  tipo: 'troca_instrumento';
+  // Instrumento que sai (opcional)
+  instrumentoSaiId?: string;
+  instrumentoSaiCodigo?: string;
+  instrumentoSaiStatus?: ExitDestination;
+  // Instrumento que entra (opcional)
+  instrumentoEntraId?: string;
+  instrumentoEntraCodigo?: string;
+  // Local da troca
+  localId: string;
+  localNome: string;
+  // Dados obrigatórios
+  motivo: string;
+  operador: string;             // Nome digitado manualmente (operador físico)
+  usuarioSistema: string;       // Nome do usuário logado no sistema
+  usuarioSistemaId: string;     // ID do usuário logado
+  dataHora: string;
+  // Metadados
+  dataCriacao: string;
+}
+
+export interface LogEntry {
+  id: string;
+  timestamp: string;
+  usuarioNome: string;
+  usuarioId: string;
+  acao: LogAction;
+  detalhes: string;
+  instrumentoId?: string;
+}
+
+export interface AppConfig {
+  versaoSistema: string;
+  timeoutMinutos: number;
+  backupAutomaticoAtivo: boolean;
+  backupFrequenciaDias: number;
+  ultimoBackup?: string;
+  primeiroAcessoMostrado: boolean;
+}
+
+export interface BackupData {
+  versao_sistema: string;
+  data_backup: string;
+  usuarios: User[];
+  instrumentos: Instrument[];
+  calibracoes: Calibration[];
+  movimentacoes: Movement[];
+  manutencoes: Maintenance[];
+  logs: LogEntry[];
+  locais: Location[];
+  trocas: Exchange[];
+  configuracoes: AppConfig;
+}
+
+// ============= ESTADO DA APLICAÇÃO =============
+
+export interface AuthState {
+  user: User | null;
+  isAuthenticated: boolean;
+  sessionExpiry: string | null;
+}

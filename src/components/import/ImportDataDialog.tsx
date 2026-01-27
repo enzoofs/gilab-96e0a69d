@@ -1,0 +1,738 @@
+import { useState, useRef } from 'react';
+import * as XLSX from 'xlsx';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Upload, FileSpreadsheet, AlertCircle, CheckCircle2, X, MapPin, Package, Download } from 'lucide-react';
+import { 
+  getInstrumentByTag, 
+  addInstrument, 
+  generateId, 
+  getLocations, 
+  addLog, 
+  addLocation,
+  getLocationByNameAndType,
+  downloadBackup,
+  addCalibration,
+  getInstruments
+} from '@/lib/storage';
+import { markBackupOutdated } from '@/lib/backupStatus';
+import { calculateConformity } from '@/lib/calibration';
+import type { Instrument, InstrumentType, InstrumentStatus, MeasurementUnit, Location, LocationType, InstrumentTechnology, Calibration, CalibrationResult } from '@/types';
+import { useAuth } from '@/contexts/AuthContext';
+import { toast } from 'sonner';
+
+interface ImportDataDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSuccess: () => void;
+}
+
+interface ParsedLocation {
+  nome: string;
+  tipo: string;
+  descricao?: string;
+  ativo: boolean;
+  valid: boolean;
+  error?: string;
+  isDuplicate: boolean;
+  rowNumber: number;
+}
+
+interface ParsedInstrument {
+  codigo: string;
+  descricao: string;
+  tipo: string;
+  status: string;
+  local: string;
+  faixa?: string;
+  unidade?: string;
+  tecnologia?: string;
+  fabricante?: string;
+  observacoes?: string;
+  valid: boolean;
+  error?: string;
+  isDuplicate: boolean;
+  localExists: boolean;
+  rowNumber: number;
+}
+
+interface ImportResult {
+  locaisCriados: number;
+  instrumentosCriados: number;
+}
+
+const VALID_TYPES: InstrumentType[] = ['dimensional', 'massa', 'pressao', 'temperatura', 'torque', 'eletrico', 'outro'];
+const VALID_STATUSES: InstrumentStatus[] = ['disponivel', 'em_uso', 'calibracao', 'manutencao', 'inativo'];
+const VALID_LOCATION_TYPES: LocationType[] = ['maquina', 'setor'];
+
+export default function ImportDataDialog({ open, onOpenChange, onSuccess }: ImportDataDialogProps) {
+  const { user } = useAuth();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [parsedLocations, setParsedLocations] = useState<ParsedLocation[]>([]);
+  const [parsedInstruments, setParsedInstruments] = useState<ParsedInstrument[]>([]);
+  const [error, setError] = useState('');
+  const [activeTab, setActiveTab] = useState('locais');
+  const [importResult, setImportResult] = useState<ImportResult | null>(null);
+
+  const resetState = () => {
+    setParsedLocations([]);
+    setParsedInstruments([]);
+    setError('');
+    setImportResult(null);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const findColumnIndex = (headers: string[], ...keywords: string[]): number => {
+    return headers.findIndex(h => 
+      keywords.some(kw => h.includes(kw))
+    );
+  };
+
+  const parseLocationsSheet = (worksheet: XLSX.WorkSheet): ParsedLocation[] => {
+    const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 }) as unknown[][];
+    
+    if (jsonData.length < 2) return [];
+    
+    const headers = (jsonData[0] as string[]).map(h => String(h || '').toLowerCase().trim());
+    
+    const nomeIndex = findColumnIndex(headers, 'nome');
+    const tipoIndex = findColumnIndex(headers, 'tipo');
+    const descricaoIndex = findColumnIndex(headers, 'descricao', 'descrição');
+    const ativoIndex = findColumnIndex(headers, 'ativo');
+    
+    if (nomeIndex === -1) {
+      return [];
+    }
+    
+    const parsed: ParsedLocation[] = [];
+    const seenNames = new Set<string>();
+    
+    for (let i = 1; i < jsonData.length; i++) {
+      const row = jsonData[i] as (string | number | boolean | undefined)[];
+      const nome = String(row[nomeIndex] || '').trim();
+      
+      if (!nome) continue;
+      
+      const tipo = tipoIndex !== -1 ? String(row[tipoIndex] || 'setor').toLowerCase().trim() : 'setor';
+      const descricao = descricaoIndex !== -1 ? String(row[descricaoIndex] || '').trim() : undefined;
+      const ativoRaw = ativoIndex !== -1 ? row[ativoIndex] : true;
+      const ativo = ativoRaw === true || ativoRaw === 'true' || ativoRaw === 'sim' || ativoRaw === 1;
+      
+      const nameKey = `${nome.toLowerCase()}_${tipo}`;
+      const isDuplicateInSheet = seenNames.has(nameKey);
+      seenNames.add(nameKey);
+      
+      const existsInSystem = !!getLocationByNameAndType(nome, tipo as LocationType);
+      
+      let valid = true;
+      let errorMsg = '';
+      
+      if (isDuplicateInSheet) {
+        valid = false;
+        errorMsg = 'Duplicado na planilha';
+      } else if (existsInSystem) {
+        valid = false;
+        errorMsg = 'Já existe no sistema';
+      } else if (!VALID_LOCATION_TYPES.includes(tipo as LocationType)) {
+        valid = false;
+        errorMsg = `Tipo inválido (use: ${VALID_LOCATION_TYPES.join(', ')})`;
+      }
+      
+      parsed.push({
+        nome,
+        tipo,
+        descricao,
+        ativo,
+        valid,
+        error: errorMsg,
+        isDuplicate: isDuplicateInSheet || existsInSystem,
+        rowNumber: i + 1,
+      });
+    }
+    
+    return parsed;
+  };
+
+  const parseInstrumentsSheet = (worksheet: XLSX.WorkSheet, newLocationNames: string[]): ParsedInstrument[] => {
+    const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 }) as unknown[][];
+    
+    if (jsonData.length < 2) return [];
+    
+    const headers = (jsonData[0] as string[]).map(h => String(h || '').toLowerCase().trim());
+    
+    const codigoIndex = findColumnIndex(headers, 'codigo', 'código', 'tag');
+    const descricaoIndex = findColumnIndex(headers, 'descricao', 'descrição', 'nome');
+    const tipoIndex = findColumnIndex(headers, 'tipo');
+    const statusIndex = findColumnIndex(headers, 'status');
+    const localIndex = findColumnIndex(headers, 'local', 'maquina', 'máquina', 'setor');
+    const faixaIndex = findColumnIndex(headers, 'faixa', 'range');
+    const unidadeIndex = findColumnIndex(headers, 'unidade', 'unit');
+    const tecnologiaIndex = findColumnIndex(headers, 'tecnologia', 'tech');
+    const fabricanteIndex = findColumnIndex(headers, 'fabricante', 'marca', 'manufacturer');
+    const observacoesIndex = findColumnIndex(headers, 'observ', 'obs', 'notas', 'notes');
+    
+    if (codigoIndex === -1 || descricaoIndex === -1) {
+      return [];
+    }
+    
+    const existingLocations = getLocations();
+    const parsed: ParsedInstrument[] = [];
+    const seenCodes = new Set<string>();
+    
+    for (let i = 1; i < jsonData.length; i++) {
+      const row = jsonData[i] as (string | number | undefined)[];
+      const codigo = String(row[codigoIndex] || '').trim().toUpperCase();
+      const descricao = String(row[descricaoIndex] || '').trim();
+      
+      if (!codigo && !descricao) continue;
+      
+      const tipo = tipoIndex !== -1 ? String(row[tipoIndex] || 'outro').toLowerCase().trim() : 'outro';
+      const status = statusIndex !== -1 ? String(row[statusIndex] || 'disponivel').toLowerCase().trim() : 'disponivel';
+      const local = localIndex !== -1 ? String(row[localIndex] || '').trim() : '';
+      const faixa = faixaIndex !== -1 ? String(row[faixaIndex] || '').trim() : undefined;
+      const unidade = unidadeIndex !== -1 ? String(row[unidadeIndex] || '').trim() : undefined;
+      const tecnologia = tecnologiaIndex !== -1 ? String(row[tecnologiaIndex] || '').toLowerCase().trim() : undefined;
+      const fabricante = fabricanteIndex !== -1 ? String(row[fabricanteIndex] || '').trim() : undefined;
+      const observacoes = observacoesIndex !== -1 ? String(row[observacoesIndex] || '').trim() : undefined;
+      
+      const isDuplicateInSheet = seenCodes.has(codigo.toLowerCase());
+      seenCodes.add(codigo.toLowerCase());
+      
+      const existsInSystem = !!getInstrumentByTag(codigo);
+      
+      // Check if local exists in system OR in the new locations being imported
+      const localExistsInSystem = existingLocations.some(l => l.nome.toLowerCase() === local.toLowerCase());
+      const localExistsInImport = newLocationNames.some(n => n.toLowerCase() === local.toLowerCase());
+      const localExists = !local || localExistsInSystem || localExistsInImport;
+      
+      let valid = true;
+      let errorMsg = '';
+      
+      if (!codigo) {
+        valid = false;
+        errorMsg = 'Código obrigatório';
+      } else if (!descricao) {
+        valid = false;
+        errorMsg = 'Descrição obrigatória';
+      } else if (isDuplicateInSheet) {
+        valid = false;
+        errorMsg = 'Código duplicado na planilha';
+      } else if (existsInSystem) {
+        valid = false;
+        errorMsg = 'Código já existe no sistema';
+      } else if (!localExists && local) {
+        valid = false;
+        errorMsg = `Local "${local}" não encontrado`;
+      }
+      
+      parsed.push({
+        codigo,
+        descricao,
+        tipo,
+        status,
+        local,
+        faixa,
+        unidade,
+        tecnologia,
+        fabricante,
+        observacoes,
+        valid,
+        error: errorMsg,
+        isDuplicate: isDuplicateInSheet || existsInSystem,
+        localExists,
+        rowNumber: i + 1,
+      });
+    }
+    
+    return parsed;
+  };
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setError('');
+    setIsLoading(true);
+    setImportResult(null);
+
+    try {
+      const data = await file.arrayBuffer();
+      const workbook = XLSX.read(data, { type: 'array' });
+      
+      // Find sheets by name (case-insensitive)
+      const sheetNames = workbook.SheetNames.map(s => s.toLowerCase());
+      const locaisSheetIndex = sheetNames.findIndex(s => s.includes('loca') || s.includes('setor') || s.includes('maquina'));
+      const instrumentosSheetIndex = sheetNames.findIndex(s => s.includes('instrumento') || s.includes('equipment'));
+      
+      let locationsSheet: XLSX.WorkSheet | null = null;
+      let instrumentsSheet: XLSX.WorkSheet | null = null;
+      
+      // Try to find sheets by name, or use first two sheets
+      if (locaisSheetIndex !== -1) {
+        locationsSheet = workbook.Sheets[workbook.SheetNames[locaisSheetIndex]];
+      }
+      if (instrumentosSheetIndex !== -1) {
+        instrumentsSheet = workbook.Sheets[workbook.SheetNames[instrumentosSheetIndex]];
+      }
+      
+      // If not found by name, use positional logic
+      if (!locationsSheet && !instrumentsSheet) {
+        if (workbook.SheetNames.length >= 2) {
+          locationsSheet = workbook.Sheets[workbook.SheetNames[0]];
+          instrumentsSheet = workbook.Sheets[workbook.SheetNames[1]];
+        } else if (workbook.SheetNames.length === 1) {
+          // Single sheet - assume it's instruments only
+          instrumentsSheet = workbook.Sheets[workbook.SheetNames[0]];
+        }
+      }
+      
+      // Parse locations first
+      let parsedLocs: ParsedLocation[] = [];
+      if (locationsSheet) {
+        parsedLocs = parseLocationsSheet(locationsSheet);
+      }
+      
+      // Get names of valid new locations for instrument validation
+      const newLocationNames = parsedLocs.filter(l => l.valid).map(l => l.nome);
+      
+      // Parse instruments
+      let parsedInsts: ParsedInstrument[] = [];
+      if (instrumentsSheet) {
+        parsedInsts = parseInstrumentsSheet(instrumentsSheet, newLocationNames);
+      }
+      
+      if (parsedLocs.length === 0 && parsedInsts.length === 0) {
+        setError('Nenhum dado válido encontrado. Verifique a estrutura da planilha.');
+        setIsLoading(false);
+        return;
+      }
+      
+      setParsedLocations(parsedLocs);
+      setParsedInstruments(parsedInsts);
+      
+      // Set active tab based on available data
+      if (parsedLocs.length > 0) {
+        setActiveTab('locais');
+      } else {
+        setActiveTab('instrumentos');
+      }
+      
+    } catch (err) {
+      console.error('Error parsing file:', err);
+      setError('Erro ao ler o arquivo. Verifique se é um arquivo Excel válido.');
+    }
+
+    setIsLoading(false);
+  };
+
+  const handleImport = () => {
+    if (!user) return;
+    
+    setIsLoading(true);
+    
+    const now = new Date().toISOString();
+    let locaisCriados = 0;
+    let instrumentosCriados = 0;
+    
+    // Map to store new location IDs by name
+    const newLocationMap = new Map<string, string>();
+    
+    // 1. Create valid locations FIRST
+    const validLocations = parsedLocations.filter(p => p.valid);
+    for (const item of validLocations) {
+      const id = generateId();
+      const location: Location = {
+        id,
+        nome: item.nome,
+        tipo: item.tipo as LocationType,
+        descricao: item.descricao || '',
+        ativo: item.ativo,
+        dataCriacao: now,
+        dataAtualizacao: now,
+      };
+      
+      addLocation(location);
+      newLocationMap.set(item.nome.toLowerCase(), id);
+      locaisCriados++;
+      
+      addLog('local_criado', `Local "${item.nome}" criado via importação`, user.nome, user.id);
+    }
+    
+    // 2. Create valid instruments
+    const existingLocations = getLocations(); // Re-fetch to include newly created
+    const validInstruments = parsedInstruments.filter(p => p.valid);
+    
+    for (const item of validInstruments) {
+      // Find location ID
+      let localId: string | undefined;
+      if (item.local) {
+        // Check new locations first
+        localId = newLocationMap.get(item.local.toLowerCase());
+        if (!localId) {
+          // Check existing locations
+          const existingLoc = existingLocations.find(l => 
+            l.nome.toLowerCase() === item.local.toLowerCase()
+          );
+          localId = existingLoc?.id;
+        }
+      }
+      
+      // Normalize type
+      let tipo: InstrumentType = 'outro';
+      if (VALID_TYPES.includes(item.tipo as InstrumentType)) {
+        tipo = item.tipo as InstrumentType;
+      }
+      
+      // Normalize status
+      let status: InstrumentStatus = 'disponivel';
+      if (VALID_STATUSES.includes(item.status as InstrumentStatus)) {
+        status = item.status as InstrumentStatus;
+      }
+      
+      // Normalize tecnologia (handle accents)
+      let tecnologia: InstrumentTechnology | undefined;
+      const tecnologiaLower = (item.tecnologia || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, ''); // Remove accents
+      
+      if (tecnologiaLower === 'analogico' || tecnologiaLower === 'analog') {
+        tecnologia = 'analogico';
+      } else if (tecnologiaLower === 'digital') {
+        tecnologia = 'digital';
+      }
+      
+      const instrument: Instrument = {
+        id: generateId(),
+        tag: item.codigo,
+        nome: item.descricao,
+        tipo,
+        status,
+        fabricante: item.fabricante || '',
+        unidadeMedicao: (item.unidade as MeasurementUnit) || 'outro',
+        localAtualId: localId,
+        requerCalibracao: false,
+        faixa: item.faixa,
+        tecnologia,
+        observacoes: item.observacoes,
+        dataCriacao: now,
+        dataAtualizacao: now,
+      };
+      
+      addInstrument(instrument);
+      instrumentosCriados++;
+      
+      addLog('instrumento_criado', `Instrumento "${item.codigo}" criado via importação`, user.nome, user.id, instrument.id);
+    }
+    
+    // Mark backup as outdated
+    markBackupOutdated();
+    
+    setIsLoading(false);
+    setImportResult({ locaisCriados, instrumentosCriados });
+  };
+
+  const handleDownloadBackup = () => {
+    downloadBackup();
+    toast.success('Backup baixado com sucesso!');
+  };
+
+  const handleClose = () => {
+    resetState();
+    onOpenChange(false);
+    if (importResult) {
+      onSuccess();
+    }
+  };
+
+  // Statistics
+  const validLocationsCount = parsedLocations.filter(p => p.valid).length;
+  const invalidLocationsCount = parsedLocations.filter(p => !p.valid).length;
+  const validInstrumentsCount = parsedInstruments.filter(p => p.valid).length;
+  const invalidInstrumentsCount = parsedInstruments.filter(p => !p.valid).length;
+  const totalValid = validLocationsCount + validInstrumentsCount;
+  const hasData = parsedLocations.length > 0 || parsedInstruments.length > 0;
+
+  return (
+    <Dialog open={open} onOpenChange={(isOpen) => {
+      if (!isOpen) resetState();
+      onOpenChange(isOpen);
+    }}>
+      <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <FileSpreadsheet className="w-5 h-5" />
+            Importar Dados via Planilha
+          </DialogTitle>
+          <DialogDescription>
+            Importe locais e instrumentos a partir de uma planilha Excel ou CSV
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex-1 overflow-hidden flex flex-col space-y-4">
+          {error && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+
+          {/* Import Result */}
+          {importResult && (
+            <div className="space-y-4">
+              <Alert className="border-green-500 bg-green-500/10">
+                <CheckCircle2 className="h-4 w-4 text-green-500" />
+                <AlertDescription className="text-green-700 dark:text-green-400">
+                  <strong>Importação concluída com sucesso!</strong>
+                  <ul className="mt-2 list-disc list-inside">
+                    {importResult.locaisCriados > 0 && (
+                      <li>{importResult.locaisCriados} local(is) criado(s)</li>
+                    )}
+                    {importResult.instrumentosCriados > 0 && (
+                      <li>{importResult.instrumentosCriados} instrumento(s) criado(s)</li>
+                    )}
+                  </ul>
+                </AlertDescription>
+              </Alert>
+              
+              <Alert>
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>
+                  <strong>Recomendação:</strong> Baixe o backup agora para não perder os dados importados.
+                </AlertDescription>
+              </Alert>
+              
+              <div className="flex gap-2">
+                <Button onClick={handleDownloadBackup} className="flex-1">
+                  <Download className="w-4 h-4 mr-2" />
+                  Baixar Backup
+                </Button>
+                <Button variant="outline" onClick={handleClose}>
+                  Fechar
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Upload Area */}
+          {!hasData && !importResult && (
+            <div className="space-y-4">
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                onChange={handleFileSelect}
+                className="hidden"
+              />
+              
+              <Button
+                variant="outline"
+                className="w-full h-32 flex flex-col gap-3 border-dashed"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isLoading}
+              >
+                <Upload className="h-8 w-8" />
+                <div className="text-center">
+                  <p>Clique para selecionar arquivo</p>
+                  <p className="text-xs text-muted-foreground">.xlsx, .xls ou .csv</p>
+                </div>
+              </Button>
+
+              <Alert>
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription className="text-sm">
+                  <strong>Formato esperado:</strong>
+                  <div className="mt-2 space-y-2">
+                    <div className="flex items-start gap-2">
+                      <MapPin className="w-4 h-4 mt-0.5 text-muted-foreground" />
+                      <div>
+                        <strong>Aba "Locais":</strong> nome, tipo (maquina/setor), descricao, ativo
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-2">
+                      <Package className="w-4 h-4 mt-0.5 text-muted-foreground" />
+                      <div>
+                        <strong>Aba "Instrumentos":</strong> codigo, descricao, tipo, status, local, faixa, unidade, tecnologia
+                      </div>
+                    </div>
+                  </div>
+                </AlertDescription>
+              </Alert>
+            </div>
+          )}
+
+          {/* Preview Table */}
+          {hasData && !importResult && (
+            <div className="flex-1 flex flex-col overflow-hidden space-y-3">
+              {/* Summary */}
+              <div className="flex flex-wrap items-center gap-4 text-sm">
+                {parsedLocations.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <MapPin className="h-4 w-4 text-muted-foreground" />
+                    <span className="text-green-600 dark:text-green-400">
+                      {validLocationsCount} local(is) válido(s)
+                    </span>
+                    {invalidLocationsCount > 0 && (
+                      <span className="text-destructive">
+                        / {invalidLocationsCount} inválido(s)
+                      </span>
+                    )}
+                  </div>
+                )}
+                {parsedInstruments.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <Package className="h-4 w-4 text-muted-foreground" />
+                    <span className="text-green-600 dark:text-green-400">
+                      {validInstrumentsCount} instrumento(s) válido(s)
+                    </span>
+                    {invalidInstrumentsCount > 0 && (
+                      <span className="text-destructive">
+                        / {invalidInstrumentsCount} inválido(s)
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Tabs for preview */}
+              <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
+                <TabsList className="grid w-full grid-cols-2">
+                  <TabsTrigger value="locais" className="flex items-center gap-2">
+                    <MapPin className="h-4 w-4" />
+                    Locais ({parsedLocations.length})
+                  </TabsTrigger>
+                  <TabsTrigger value="instrumentos" className="flex items-center gap-2">
+                    <Package className="h-4 w-4" />
+                    Instrumentos ({parsedInstruments.length})
+                  </TabsTrigger>
+                </TabsList>
+                
+                <TabsContent value="locais" className="flex-1 overflow-hidden mt-2">
+                  {parsedLocations.length === 0 ? (
+                    <div className="flex items-center justify-center h-32 text-muted-foreground">
+                      Nenhum local encontrado na planilha
+                    </div>
+                  ) : (
+                    <ScrollArea className="h-[280px] border rounded-md">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead className="w-[50px]">Status</TableHead>
+                            <TableHead className="w-[50px]">Linha</TableHead>
+                            <TableHead>Nome</TableHead>
+                            <TableHead>Tipo</TableHead>
+                            <TableHead>Ativo</TableHead>
+                            <TableHead>Erro</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {parsedLocations.map((item, index) => (
+                            <TableRow key={index} className={!item.valid ? 'bg-destructive/5' : ''}>
+                              <TableCell>
+                                {item.valid ? (
+                                  <CheckCircle2 className="h-4 w-4 text-green-500" />
+                                ) : (
+                                  <X className="h-4 w-4 text-destructive" />
+                                )}
+                              </TableCell>
+                              <TableCell className="text-muted-foreground text-xs">
+                                {item.rowNumber}
+                              </TableCell>
+                              <TableCell className="font-medium">{item.nome}</TableCell>
+                              <TableCell>
+                                <Badge variant="outline">{item.tipo}</Badge>
+                              </TableCell>
+                              <TableCell>{item.ativo ? 'Sim' : 'Não'}</TableCell>
+                              <TableCell className="text-destructive text-xs">{item.error}</TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </ScrollArea>
+                  )}
+                </TabsContent>
+                
+                <TabsContent value="instrumentos" className="flex-1 overflow-hidden mt-2">
+                  {parsedInstruments.length === 0 ? (
+                    <div className="flex items-center justify-center h-32 text-muted-foreground">
+                      Nenhum instrumento encontrado na planilha
+                    </div>
+                  ) : (
+                    <ScrollArea className="h-[280px] border rounded-md">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead className="w-[50px]">Status</TableHead>
+                            <TableHead className="w-[50px]">Linha</TableHead>
+                            <TableHead>Código</TableHead>
+                            <TableHead>Descrição</TableHead>
+                            <TableHead>Tipo</TableHead>
+                            <TableHead>Local</TableHead>
+                            <TableHead>Erro</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {parsedInstruments.map((item, index) => (
+                            <TableRow key={index} className={!item.valid ? 'bg-destructive/5' : ''}>
+                              <TableCell>
+                                {item.valid ? (
+                                  <CheckCircle2 className="h-4 w-4 text-green-500" />
+                                ) : (
+                                  <X className="h-4 w-4 text-destructive" />
+                                )}
+                              </TableCell>
+                              <TableCell className="text-muted-foreground text-xs">
+                                {item.rowNumber}
+                              </TableCell>
+                              <TableCell className="font-mono font-medium">{item.codigo}</TableCell>
+                              <TableCell className="max-w-[200px] truncate">{item.descricao}</TableCell>
+                              <TableCell>{item.tipo}</TableCell>
+                              <TableCell>{item.local || '-'}</TableCell>
+                              <TableCell className="text-destructive text-xs max-w-[150px] truncate">
+                                {item.error}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </ScrollArea>
+                  )}
+                </TabsContent>
+              </Tabs>
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        {!importResult && (
+          <DialogFooter className="flex-shrink-0 pt-4 border-t">
+            <Button variant="outline" onClick={handleClose}>
+              Cancelar
+            </Button>
+            {hasData && (
+              <>
+                <Button variant="secondary" onClick={resetState}>
+                  Selecionar outro arquivo
+                </Button>
+                <Button 
+                  onClick={handleImport} 
+                  disabled={totalValid === 0 || isLoading}
+                >
+                  {isLoading ? 'Importando...' : `Importar ${totalValid} item(s)`}
+                </Button>
+              </>
+            )}
+          </DialogFooter>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

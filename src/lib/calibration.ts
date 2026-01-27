@@ -1,0 +1,125 @@
+// ============= FUNÇÕES DE CALIBRAÇÃO =============
+
+import type { Calibration, CalibrationStatus, CalibrationResult } from '@/types';
+import { getCalibrationsByInstrument } from './storage';
+
+/**
+ * Calcula se a calibração é conforme baseado na regra: |Erro| + Incerteza ≤ EMA
+ */
+export function calculateConformity(erro: number, incerteza: number, ema: number): CalibrationResult {
+  const erroAbsoluto = Math.abs(erro);
+  return (erroAbsoluto + incerteza) <= ema ? 'conforme' : 'nao_conforme';
+}
+
+/**
+ * Retorna a calibração vigente (mais recente válida) de um instrumento
+ */
+export function getVigentCalibration(instrumentId: string): Calibration | undefined {
+  const calibrations = getCalibrationsByInstrument(instrumentId);
+  if (calibrations.length === 0) return undefined;
+  
+  // Ordenar por data de calibração (mais recente primeiro)
+  return calibrations.sort((a, b) => 
+    new Date(b.dataCalibracao).getTime() - new Date(a.dataCalibracao).getTime()
+  )[0];
+}
+
+/**
+ * Calcula o status de calibração de um instrumento
+ */
+export function getCalibrationStatus(instrumentId: string): CalibrationStatus {
+  const calibration = getVigentCalibration(instrumentId);
+  
+  if (!calibration) {
+    return 'sem_calibracao';
+  }
+  
+  // Se for não conforme, retorna imediatamente
+  if (calibration.resultado === 'nao_conforme') {
+    return 'nao_conforme';
+  }
+  
+  const now = new Date();
+  const dataVencimento = new Date(calibration.dataVencimento || calibration.proximaCalibracao || '');
+  
+  if (isNaN(dataVencimento.getTime())) {
+    return 'sem_calibracao';
+  }
+  
+  // Verificar se está vencida
+  if (dataVencimento < now) {
+    return 'vencida';
+  }
+  
+  // Verificar se vence em 30 dias
+  const diffDays = Math.ceil((dataVencimento.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+  if (diffDays <= 30) {
+    return 'vence_em_breve';
+  }
+  
+  return 'valida';
+}
+
+/**
+ * Retorna dados de calibração formatados para exibição na tabela de instrumentos
+ */
+export function getCalibrationInfo(instrumentId: string): {
+  status: CalibrationStatus;
+  ultimaCalibracao?: string;
+  dataVencimento?: string;
+  diasParaVencer?: number;
+} {
+  const calibration = getVigentCalibration(instrumentId);
+  const status = getCalibrationStatus(instrumentId);
+  
+  if (!calibration) {
+    return { status };
+  }
+  
+  const dataVencimento = calibration.dataVencimento || calibration.proximaCalibracao;
+  let diasParaVencer: number | undefined;
+  
+  if (dataVencimento) {
+    const now = new Date();
+    const vencimento = new Date(dataVencimento);
+    diasParaVencer = Math.ceil((vencimento.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+  }
+  
+  return {
+    status,
+    ultimaCalibracao: calibration.dataCalibracao,
+    dataVencimento,
+    diasParaVencer,
+  };
+}
+
+/**
+ * Labels e estilos para status de calibração
+ */
+export const CALIBRATION_STATUS_CONFIG: Record<CalibrationStatus, { label: string; className: string; icon: string }> = {
+  valida: { 
+    label: 'Válida', 
+    className: 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400',
+    icon: '🟢'
+  },
+  vence_em_breve: { 
+    label: 'Vence em breve', 
+    className: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400',
+    icon: '🟡'
+  },
+  vencida: { 
+    label: 'Vencida', 
+    className: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400',
+    icon: '🔴'
+  },
+  nao_conforme: { 
+    label: 'Não conforme', 
+    className: 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400',
+    icon: '❌'
+  },
+  sem_calibracao: { 
+    label: 'Sem calibração', 
+    className: 'bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400',
+    icon: '⚪'
+  },
+};
