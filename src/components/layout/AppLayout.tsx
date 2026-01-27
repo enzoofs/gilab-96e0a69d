@@ -7,41 +7,79 @@ import { cn } from '@/lib/utils';
 import { Gauge, Package, Calendar, ArrowLeftRight, Wrench, Users, FileText, Settings, LogOut, Menu, MapPin, Ruler } from 'lucide-react';
 import LogoutConfirmDialog from '@/components/LogoutConfirmDialog';
 import type { UserRole } from '@/types';
-
 interface AppLayoutProps {
   children: ReactNode;
 }
-
 interface NavItem {
   href: string;
   label: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<{
+    className?: string;
+  }>;
   roles: UserRole[];
 }
-
-const navItems: NavItem[] = [
-  { href: '/', label: 'Dashboard', icon: Gauge, roles: ['admin', 'operador', 'espectador'] },
-  { href: '/instrumentos', label: 'Instrumentos', icon: Package, roles: ['admin', 'operador', 'espectador'] },
-  { href: '/tipos-instrumento', label: 'Tipos', icon: Ruler, roles: ['admin', 'operador'] },
-  { href: '/locais', label: 'Locais', icon: MapPin, roles: ['admin', 'operador'] },
-  { href: '/trocas', label: 'Trocas', icon: ArrowLeftRight, roles: ['admin', 'operador'] },
-  { href: '/calibracoes', label: 'Calibrações', icon: Calendar, roles: ['admin', 'operador'] },
-  { href: '/manutencoes', label: 'Manutenções', icon: Wrench, roles: ['admin', 'operador'] },
-];
-
-const adminItems: NavItem[] = [
-  { href: '/usuarios', label: 'Usuários', icon: Users, roles: ['admin'] },
-  { href: '/logs', label: 'Logs', icon: FileText, roles: ['admin'] },
-];
-
-export default function AppLayout({ children }: AppLayoutProps) {
-  const { user, logout, sessionExpiry } = useAuth();
-  const { backupAtualizado } = useBackup();
+const navItems: NavItem[] = [{
+  href: '/',
+  label: 'Dashboard',
+  icon: Gauge,
+  roles: ['admin', 'operador', 'espectador']
+}, {
+  href: '/instrumentos',
+  label: 'Instrumentos',
+  icon: Package,
+  roles: ['admin', 'operador', 'espectador']
+}, {
+  href: '/tipos-instrumento',
+  label: 'Tipos',
+  icon: Ruler,
+  roles: ['admin', 'operador']
+}, {
+  href: '/locais',
+  label: 'Locais',
+  icon: MapPin,
+  roles: ['admin', 'operador']
+}, {
+  href: '/trocas',
+  label: 'Trocas',
+  icon: ArrowLeftRight,
+  roles: ['admin', 'operador']
+}, {
+  href: '/calibracoes',
+  label: 'Calibrações',
+  icon: Calendar,
+  roles: ['admin', 'operador']
+}, {
+  href: '/manutencoes',
+  label: 'Manutenções',
+  icon: Wrench,
+  roles: ['admin', 'operador']
+}];
+const adminItems: NavItem[] = [{
+  href: '/usuarios',
+  label: 'Usuários',
+  icon: Users,
+  roles: ['admin']
+}, {
+  href: '/logs',
+  label: 'Logs',
+  icon: FileText,
+  roles: ['admin']
+}];
+export default function AppLayout({
+  children
+}: AppLayoutProps) {
+  const {
+    user,
+    logout,
+    sessionExpiry
+  } = useAuth();
+  const {
+    backupAtualizado
+  } = useBackup();
   const location = useLocation();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
-
   const handleLogoutClick = () => {
     // Se backup está atualizado, faz logout direto
     if (backupAtualizado) {
@@ -51,33 +89,24 @@ export default function AppLayout({ children }: AppLayoutProps) {
       setLogoutDialogOpen(true);
     }
   };
-
   const handleConfirmLogout = () => {
     logout();
     navigate('/login');
   };
-
   const formatExpiry = () => {
     if (!sessionExpiry) return '';
-    return sessionExpiry.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    return sessionExpiry.toLocaleTimeString('pt-BR', {
+      hour: '2-digit',
+      minute: '2-digit'
+    });
   };
 
   // Filter navigation items based on user role
-  const filteredNavItems = navItems.filter(item => 
-    user?.perfil && item.roles.includes(user.perfil)
-  );
-
-  const filteredAdminItems = adminItems.filter(item => 
-    user?.perfil && item.roles.includes(user.perfil)
-  );
-
-  return (
-    <div className="min-h-screen flex bg-background">
+  const filteredNavItems = navItems.filter(item => user?.perfil && item.roles.includes(user.perfil));
+  const filteredAdminItems = adminItems.filter(item => user?.perfil && item.roles.includes(user.perfil));
+  return <div className="min-h-screen flex bg-background">
       {/* Sidebar */}
-      <aside className={cn(
-        "fixed inset-y-0 left-0 z-50 w-64 bg-sidebar text-sidebar-foreground transform transition-transform duration-200 lg:translate-x-0 lg:static",
-        sidebarOpen ? "translate-x-0" : "-translate-x-full"
-      )}>
+      <aside className={cn("fixed inset-y-0 left-0 z-50 w-64 bg-sidebar text-sidebar-foreground transform transition-transform duration-200 lg:translate-x-0 lg:static", sidebarOpen ? "translate-x-0" : "-translate-x-full")}>
         <div className="flex flex-col h-full">
           {/* Logo */}
           <div className="flex items-center gap-3 px-4 py-5 border-b border-sidebar-border">
@@ -86,75 +115,35 @@ export default function AppLayout({ children }: AppLayoutProps) {
             </div>
             <div>
               <h1 className="font-bold text-sm">SGI Metrologia</h1>
-              <p className="text-xs text-sidebar-foreground/60">v1.0.0</p>
+              <p className="text-xs text-sidebar-foreground/60">v1.4.0</p>
             </div>
           </div>
 
           {/* Navigation */}
           <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-            {filteredNavItems.map((item) => (
-              <Link
-                key={item.href}
-                to={item.href}
-                onClick={() => setSidebarOpen(false)}
-                className={cn(
-                  "flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors",
-                  location.pathname === item.href
-                    ? "bg-sidebar-accent text-sidebar-primary"
-                    : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground"
-                )}
-              >
+            {filteredNavItems.map(item => <Link key={item.href} to={item.href} onClick={() => setSidebarOpen(false)} className={cn("flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors", location.pathname === item.href ? "bg-sidebar-accent text-sidebar-primary" : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground")}>
                 <item.icon className="w-4 h-4" />
                 {item.label}
-              </Link>
-            ))}
+              </Link>)}
 
-            {filteredAdminItems.length > 0 && (
-              <>
+            {filteredAdminItems.length > 0 && <>
                 <div className="pt-4 pb-2 px-3">
                   <span className="text-xs font-semibold uppercase tracking-wider text-sidebar-foreground/50">Administração</span>
                 </div>
-                {filteredAdminItems.map((item) => (
-                  <Link
-                    key={item.href}
-                    to={item.href}
-                    onClick={() => setSidebarOpen(false)}
-                    className={cn(
-                      "flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors",
-                      location.pathname === item.href
-                        ? "bg-sidebar-accent text-sidebar-primary"
-                        : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground"
-                    )}
-                  >
+                {filteredAdminItems.map(item => <Link key={item.href} to={item.href} onClick={() => setSidebarOpen(false)} className={cn("flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors", location.pathname === item.href ? "bg-sidebar-accent text-sidebar-primary" : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground")}>
                     <item.icon className="w-4 h-4" />
                     {item.label}
-                  </Link>
-                ))}
-              </>
-            )}
+                  </Link>)}
+              </>}
           </nav>
 
           {/* Footer */}
           <div className="p-3 border-t border-sidebar-border space-y-2">
-            <Link 
-              to="/perfil" 
-              onClick={() => setSidebarOpen(false)}
-              className={cn(
-                "flex items-center gap-3 px-3 py-2 rounded-md text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent",
-                location.pathname === '/perfil' && "bg-sidebar-accent text-sidebar-primary"
-              )}
-            >
+            <Link to="/perfil" onClick={() => setSidebarOpen(false)} className={cn("flex items-center gap-3 px-3 py-2 rounded-md text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent", location.pathname === '/perfil' && "bg-sidebar-accent text-sidebar-primary")}>
               <Users className="w-4 h-4" />
               Meu Perfil
             </Link>
-            <Link 
-              to="/configuracoes" 
-              onClick={() => setSidebarOpen(false)}
-              className={cn(
-                "flex items-center gap-3 px-3 py-2 rounded-md text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent",
-                location.pathname === '/configuracoes' && "bg-sidebar-accent text-sidebar-primary"
-              )}
-            >
+            <Link to="/configuracoes" onClick={() => setSidebarOpen(false)} className={cn("flex items-center gap-3 px-3 py-2 rounded-md text-sm text-sidebar-foreground/80 hover:bg-sidebar-accent", location.pathname === '/configuracoes' && "bg-sidebar-accent text-sidebar-primary")}>
               <Settings className="w-4 h-4" />
               Configurações
             </Link>
@@ -167,9 +156,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
       </aside>
 
       {/* Overlay */}
-      {sidebarOpen && (
-        <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />
-      )}
+      {sidebarOpen && <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={() => setSidebarOpen(false)} />}
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
@@ -196,11 +183,6 @@ export default function AppLayout({ children }: AppLayoutProps) {
       </div>
 
       {/* Logout Confirm Dialog */}
-      <LogoutConfirmDialog
-        open={logoutDialogOpen}
-        onOpenChange={setLogoutDialogOpen}
-        onConfirmLogout={handleConfirmLogout}
-      />
-    </div>
-  );
+      <LogoutConfirmDialog open={logoutDialogOpen} onOpenChange={setLogoutDialogOpen} onConfirmLogout={handleConfirmLogout} />
+    </div>;
 }
