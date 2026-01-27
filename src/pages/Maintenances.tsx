@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Wrench, Pencil, CheckCircle, Package } from 'lucide-react';
+import { Wrench, Pencil, CheckCircle, Package, Eye } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import EditMaintenanceDialog from '@/components/maintenance/EditMaintenanceDialog';
@@ -207,15 +207,21 @@ export default function MaintenancesPage() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        onClick={() => openEditDialog(record)}
-                        title={record.statusManutencao === 'aberta' ? 'Editar' : 'Ver detalhes'}
+                        onClick={() => navigate(`/manutencoes/${record.id}`)}
+                        title="Ver detalhes"
                       >
-                        {record.statusManutencao === 'aberta' ? (
-                          <Pencil className="w-4 h-4" />
-                        ) : (
-                          <CheckCircle className="w-4 h-4" />
-                        )}
+                        <Eye className="w-4 h-4" />
                       </Button>
+                      {record.statusManutencao === 'aberta' && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => openEditDialog(record)}
+                          title="Editar"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </Button>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>

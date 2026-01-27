@@ -110,15 +110,15 @@ export default function RegisterMaintenanceDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-w-lg max-h-[85vh] flex flex-col">
-        <DialogHeader>
+      <DialogContent className="sm:max-w-[600px] max-h-[85vh] flex flex-col p-0 gap-0">
+        <DialogHeader className="px-6 pt-6 pb-4">
           <DialogTitle>Registrar Manutenção</DialogTitle>
           <DialogDescription>
             Registre os detalhes da manutenção para o instrumento selecionado.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex-1 overflow-y-auto space-y-4 py-4">
+        <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
           {/* Instrumento (somente leitura) */}
           <div className="space-y-2">
             <Label>Instrumento</Label>
@@ -139,6 +139,7 @@ export default function RegisterMaintenanceDialog({
               value={descricao}
               onChange={(e) => setDescricao(e.target.value)}
               rows={3}
+              className="min-h-[80px] resize-none"
             />
           </div>
 
@@ -190,11 +191,12 @@ export default function RegisterMaintenanceDialog({
               value={observacoes}
               onChange={(e) => setObservacoes(e.target.value)}
               rows={2}
+              className="min-h-[60px] resize-none"
             />
           </div>
         </div>
 
-        <DialogFooter className="sticky bottom-0 bg-background pt-4 border-t">
+        <DialogFooter className="px-6 py-4 border-t bg-background">
           <Button variant="outline" onClick={handleCancel} disabled={isSubmitting}>
             Cancelar
           </Button>
