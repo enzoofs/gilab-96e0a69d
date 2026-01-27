@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { Gauge, Package, Calendar, ArrowLeftRight, Wrench, Users, FileText, Settings, LogOut, Menu, MapPin, Ruler } from 'lucide-react';
 import LogoutConfirmDialog from '@/components/LogoutConfirmDialog';
+import { APP_NAME, getVersionString } from '@/config/appVersion';
 import type { UserRole } from '@/types';
 interface AppLayoutProps {
   children: ReactNode;
@@ -114,8 +115,8 @@ export default function AppLayout({
               <Gauge className="w-5 h-5 text-sidebar-primary-foreground" />
             </div>
             <div>
-              <h1 className="font-bold text-sm">SGI Metrologia</h1>
-              <p className="text-xs text-sidebar-foreground/60">v1.4.0</p>
+              <h1 className="font-bold text-sm">{APP_NAME}</h1>
+              <p className="text-xs text-sidebar-foreground/60">{getVersionString()}</p>
             </div>
           </div>
 
