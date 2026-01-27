@@ -19,11 +19,12 @@ import InstrumentDetailPage from "@/pages/InstrumentDetail";
 import LocationsPage from "@/pages/Locations";
 import ExchangesPage from "@/pages/Exchanges";
 import CalibrationsPage from "@/pages/Calibrations";
+import CalibrationDetailPage from "@/pages/CalibrationDetail";
 import MaintenancesPage from "@/pages/Maintenances";
+import MaintenanceDetailPage from "@/pages/MaintenanceDetail";
 import InstrumentTypesPage from "@/pages/InstrumentTypes";
 import ForcePasswordChangeDialog from "@/components/auth/ForcePasswordChangeDialog";
 import { canPerformExchange } from "@/lib/auth";
-
 const queryClient = new QueryClient();
 
 function ProtectedRoute({ children, adminOnly = false, operatorOnly = false }: { children: React.ReactNode; adminOnly?: boolean; operatorOnly?: boolean }) {
@@ -132,8 +133,10 @@ function AppRoutes() {
       <Route path="/trocas" element={<ProtectedRoute operatorOnly><ExchangesPage /></ProtectedRoute>} />
       {/* Calibrações */}
       <Route path="/calibracoes" element={<ProtectedRoute operatorOnly><CalibrationsPage /></ProtectedRoute>} />
+      <Route path="/calibracoes/:id" element={<ProtectedRoute operatorOnly><CalibrationDetailPage /></ProtectedRoute>} />
       {/* Manutenções */}
       <Route path="/manutencoes" element={<ProtectedRoute operatorOnly><MaintenancesPage /></ProtectedRoute>} />
+      <Route path="/manutencoes/:id" element={<ProtectedRoute operatorOnly><MaintenanceDetailPage /></ProtectedRoute>} />
       {/* Placeholder routes */}
       <Route path="/logs" element={<ProtectedRoute adminOnly><div className="p-4"><h1 className="text-2xl font-bold">Logs</h1><p className="text-muted-foreground">Em desenvolvimento...</p></div></ProtectedRoute>} />
       <Route path="/logs" element={<ProtectedRoute adminOnly><div className="p-4"><h1 className="text-2xl font-bold">Logs</h1><p className="text-muted-foreground">Em desenvolvimento...</p></div></ProtectedRoute>} />

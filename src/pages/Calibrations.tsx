@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { 
+import {
   getInstruments, 
   getCalibrations, 
   addCalibration, 
@@ -26,7 +27,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { toast } from 'sonner';
-import { Plus, Pencil, Trash2, Calendar as CalendarIcon, CheckCircle2, XCircle, AlertTriangle, AlertCircle, Upload } from 'lucide-react';
+import { Plus, Pencil, Trash2, Calendar as CalendarIcon, CheckCircle2, XCircle, AlertTriangle, AlertCircle, Upload, Eye } from 'lucide-react';
 import { format, parseISO, addMonths, differenceInDays } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
@@ -43,6 +44,7 @@ import {
 } from "@/components/ui/alert-dialog";
 
 export default function CalibrationsPage() {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const [calibrations, setCalibrations] = useState<Calibration[]>(getCalibrations());
   const [instruments] = useState<Instrument[]>(getInstruments());
@@ -507,13 +509,22 @@ export default function CalibrationsPage() {
                     <TableCell>{displayResultado ? getResultBadge(displayResultado) : '-'}</TableCell>
                     <TableCell>{getDaysText(calibration.diasParaVencer)}</TableCell>
                     <TableCell className="text-right">
-                      <div className="flex justify-end gap-2">
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => navigate(`/calibracoes/${calibration.id}`)}
+                          title="Ver detalhes"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </Button>
                         {canEdit && (
                           <>
                             <Button
                               variant="ghost"
                               size="sm"
                               onClick={() => openEditDialog(calibration)}
+                              title="Editar"
                             >
                               <Pencil className="w-4 h-4" />
                             </Button>
@@ -524,6 +535,7 @@ export default function CalibrationsPage() {
                                 setCalibrationToDelete(calibration);
                                 setDeleteDialogOpen(true);
                               }}
+                              title="Excluir"
                             >
                               <Trash2 className="w-4 h-4" />
                             </Button>
