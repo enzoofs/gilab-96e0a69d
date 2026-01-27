@@ -37,15 +37,16 @@ interface ParsedCalibration {
   instrumentoId?: string;
   instrumentoNome?: string;
   dataCalibracao: string;
-  dataVencimentoCalculada?: string;
+  dataVencimento?: string; // Aceita da planilha ou calcula
+  dataVencimentoOrigem: 'planilha' | 'calculado'; // Origem do vencimento
   periodicidadeMeses?: number;
   erro: number | null;
   incerteza: number | null;
   ema: number | null;
   resultadoCalculado?: CalibrationResult;
   resultadoOriginal?: string;
-  laboratorio: string;
-  certificado: string;
+  laboratorio?: string; // Opcional
+  certificado?: string; // Opcional
   observacoes?: string;
   custo?: number;
   responsavel?: string;
@@ -181,7 +182,8 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
 
       // Find column indexes
       const codigoIndex = findColumnIndex(headers, 'codigo', 'tag', 'instrumento');
-      const dataCalibracaoIndex = findColumnIndex(headers, 'datacalibracao', 'data');
+      const dataCalibracaoIndex = findColumnIndex(headers, 'datacalibracao', 'data calibracao', 'data');
+      const dataVencimentoIndex = findColumnIndex(headers, 'datavencimento', 'data vencimento', 'vencimento');
       const erroIndex = findColumnIndex(headers, 'erro');
       const incertezaIndex = findColumnIndex(headers, 'incerteza');
       const emaIndex = findColumnIndex(headers, 'ema', 'erromaxim');
@@ -192,15 +194,14 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
       const resultadoIndex = findColumnIndex(headers, 'resultado', 'conformidade');
       const responsavelIndex = findColumnIndex(headers, 'responsavel', 'resp');
 
-      // Validate required columns
+      // Validate required columns (apenas codigo e datacalibracao são obrigatórios)
       const missingCols: string[] = [];
       if (codigoIndex === -1) missingCols.push('codigo');
       if (dataCalibracaoIndex === -1) missingCols.push('datacalibracao');
       if (erroIndex === -1) missingCols.push('erro');
       if (incertezaIndex === -1) missingCols.push('incerteza');
       if (emaIndex === -1) missingCols.push('ema');
-      if (laboratorioIndex === -1) missingCols.push('laboratorio');
-      if (certificadoIndex === -1) missingCols.push('certificado');
+      // laboratorio e certificado são OPCIONAIS
 
       if (missingCols.length > 0) {
         setError(`Colunas obrigatórias não encontradas: ${missingCols.join(', ')}`);
@@ -228,22 +229,21 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
 
         // Parse values
         const dataCalibracao = parseFlexibleDate(row[dataCalibracaoIndex]);
+        const dataVencimentoPlanilha = dataVencimentoIndex !== -1 ? parseFlexibleDate(row[dataVencimentoIndex]) : null;
         const erro = parseFlexibleNumber(row[erroIndex]);
         const incerteza = parseFlexibleNumber(row[incertezaIndex]);
         const ema = parseFlexibleNumber(row[emaIndex]);
-        const laboratorio = String(row[laboratorioIndex] || '').trim();
-        const certificado = String(row[certificadoIndex] || '').trim();
+        const laboratorio = laboratorioIndex !== -1 ? String(row[laboratorioIndex] || '').trim() : undefined;
+        const certificado = certificadoIndex !== -1 ? String(row[certificadoIndex] || '').trim() : undefined;
         const observacoes = observacoesIndex !== -1 ? String(row[observacoesIndex] || '').trim() : undefined;
         const custo = custoIndex !== -1 ? parseFlexibleNumber(row[custoIndex]) : undefined;
         const resultadoOriginal = resultadoIndex !== -1 ? String(row[resultadoIndex] || '').trim().toLowerCase() : undefined;
         const responsavel = responsavelIndex !== -1 ? String(row[responsavelIndex] || '').trim() : undefined;
 
-        // Calculate conformity
+        // Determine resultado: usar valor informado ou calcular
         let resultadoCalculado: CalibrationResult | undefined;
-        if (erro !== null && incerteza !== null && ema !== null && ema > 0) {
-          resultadoCalculado = calculateConformity(erro, incerteza, ema);
-        } else if (resultadoOriginal) {
-          // Use original if calculation not possible
+        if (resultadoOriginal) {
+          // Primeiro verifica se veio resultado na planilha
           const normalized = normalizeForMatch(resultadoOriginal);
           if (normalized === 'conforme' || normalized === 'ok' || normalized === 'aprovado') {
             resultadoCalculado = 'conforme';
@@ -251,17 +251,28 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
             resultadoCalculado = 'nao_conforme';
           }
         }
+        // Se não veio, calcula automaticamente: |erro| + incerteza <= ema
+        if (!resultadoCalculado && erro !== null && incerteza !== null && ema !== null && ema > 0) {
+          resultadoCalculado = calculateConformity(erro, incerteza, ema);
+        }
 
-        // Calculate expiration date
-        let dataVencimentoCalculada: string | undefined;
+        // Determinar data de vencimento: prioridade para planilha, senão calcula
+        let dataVencimento: string | undefined;
+        let dataVencimentoOrigem: 'planilha' | 'calculado' = 'calculado';
         let periodicidadeMeses: number | undefined;
         
-        if (instrument && dataCalibracao) {
+        if (dataVencimentoPlanilha) {
+          // Usa data de vencimento da planilha diretamente (sem recalcular)
+          dataVencimento = dataVencimentoPlanilha.toISOString();
+          dataVencimentoOrigem = 'planilha';
+        } else if (instrument && dataCalibracao) {
+          // Calcula a partir da periodicidade do tipo
           const tipo = instrument.tipoInstrumentoId ? getInstrumentTypeById(instrument.tipoInstrumentoId) : null;
           if (tipo?.periodicidadeCalibracaoMeses) {
             periodicidadeMeses = tipo.periodicidadeCalibracaoMeses;
             const vencimento = addMonths(dataCalibracao, periodicidadeMeses);
-            dataVencimentoCalculada = vencimento.toISOString();
+            dataVencimento = vencimento.toISOString();
+            dataVencimentoOrigem = 'calculado';
           }
         }
 
@@ -276,21 +287,15 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
         } else if (!dataCalibracao) {
           valid = false;
           errorMsg = 'Data de calibração inválida';
-        } else if (!laboratorio) {
-          valid = false;
-          errorMsg = 'Laboratório obrigatório';
-        } else if (!certificado) {
-          valid = false;
-          errorMsg = 'Certificado obrigatório';
         } else if (erro === null || incerteza === null || ema === null) {
           valid = false;
           errorMsg = 'Erro, Incerteza e EMA são obrigatórios';
         } else if (ema <= 0) {
           valid = false;
           errorMsg = 'EMA deve ser maior que zero';
-        } else if (!dataVencimentoCalculada) {
+        } else if (!dataVencimento) {
           valid = false;
-          errorMsg = 'Instrumento sem periodicidade definida no tipo';
+          errorMsg = 'Data de vencimento não informada e instrumento sem periodicidade definida';
         }
 
         if (valid && resultadoCalculado === 'nao_conforme') {
@@ -303,15 +308,16 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
           instrumentoId: instrument?.id,
           instrumentoNome: instrument?.nome,
           dataCalibracao: dataCalibracao ? dataCalibracao.toISOString() : '',
-          dataVencimentoCalculada,
+          dataVencimento,
+          dataVencimentoOrigem,
           periodicidadeMeses,
           erro,
           incerteza,
           ema,
           resultadoCalculado,
           resultadoOriginal,
-          laboratorio,
-          certificado,
+          laboratorio: laboratorio || undefined,
+          certificado: certificado || undefined,
           observacoes: observacoes || undefined,
           custo: custo || undefined,
           responsavel: responsavel || undefined,
@@ -356,14 +362,14 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
     const calibrationsToSave: Calibration[] = [];
 
     for (const item of validData) {
-      if (!item.instrumentoId || !item.dataVencimentoCalculada) continue;
+      if (!item.instrumentoId || !item.dataVencimento) continue;
 
       const calibration: Calibration = {
         id: generateId(),
         instrumentoId: item.instrumentoId,
         dataCalibracao: item.dataCalibracao,
-        dataVencimento: item.dataVencimentoCalculada,
-        laboratorio: item.laboratorio,
+        dataVencimento: item.dataVencimento,
+        laboratorio: item.laboratorio || 'Não informado',
         numeroCertificado: item.certificado || undefined,
         erro: item.erro ?? undefined,
         incerteza: item.incerteza ?? undefined,
@@ -376,7 +382,8 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
       };
 
       calibrationsToSave.push(calibration);
-      vinculos.push(`${item.codigo} → ${format(parseISO(item.dataCalibracao), 'dd/MM/yyyy')} (${item.resultadoCalculado === 'conforme' ? '✓' : '✗'})`);
+      const origemVenc = item.dataVencimentoOrigem === 'planilha' ? '📋' : '🔢';
+      vinculos.push(`${item.codigo} → ${format(parseISO(item.dataCalibracao), 'dd/MM/yyyy')} ${origemVenc} (${item.resultadoCalculado === 'conforme' ? '✓' : '✗'})`);
     }
 
     // Save batch
@@ -416,9 +423,9 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
 
   const handleDownloadTemplate = () => {
     const template = [
-      ['codigo', 'datacalibracao', 'erro', 'incerteza', 'ema', 'laboratorio', 'certificado', 'observacoes', 'custo', 'responsavel'],
-      ['DB-MC 144', '2025-12-15', '0.004', '0.002', '0.01', 'LabCal MG', 'CERT-2025-991', 'Ajuste OK', '350', 'João Silva'],
-      ['PAQU-001', '2025-11-20', '0.001', '0.0005', '0.005', 'Metrologia SP', 'CERT-2025-887', '', '500', ''],
+      ['codigo', 'datacalibracao', 'datavencimento', 'erro', 'incerteza', 'ema', 'resultado', 'laboratorio', 'certificado', 'observacoes', 'custo', 'responsavel'],
+      ['DB-MC 144', '2025-12-15', '2026-12-15', '0.004', '0.002', '0.01', '', 'LabCal MG', 'CERT-2025-991', 'Ajuste OK', '350', 'João Silva'],
+      ['PAQU-001', '2025-11-20', '', '0.001', '0.0005', '0.005', 'conforme', '', '', '', '500', ''],
     ];
 
     const ws = XLSX.utils.aoa_to_sheet(template);
@@ -459,7 +466,7 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
             Importar Calibrações
           </DialogTitle>
           <DialogDescription>
-            Importe calibrações via planilha Excel. O sistema calcula automaticamente a data de vencimento e conformidade.
+            Importe calibrações via planilha Excel/CSV. Se datavencimento vier na planilha, será usada diretamente. Caso contrário, será calculada. O resultado é calculado automaticamente se não informado.
           </DialogDescription>
         </DialogHeader>
 
@@ -650,14 +657,12 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
                             {item.dataCalibracao ? formatDate(item.dataCalibracao) : '-'}
                           </TableCell>
                           <TableCell className="text-sm">
-                            {item.dataVencimentoCalculada ? (
-                              <span className="text-green-600 font-medium">
-                                {formatDate(item.dataVencimentoCalculada)}
-                                {item.periodicidadeMeses && (
-                                  <span className="text-xs text-muted-foreground ml-1">
-                                    (+{item.periodicidadeMeses}m)
-                                  </span>
-                                )}
+                            {item.dataVencimento ? (
+                              <span className={item.dataVencimentoOrigem === 'planilha' ? 'text-blue-600 font-medium' : 'text-green-600 font-medium'}>
+                                {formatDate(item.dataVencimento)}
+                                <span className="text-xs text-muted-foreground ml-1">
+                                  {item.dataVencimentoOrigem === 'planilha' ? '(📋)' : item.periodicidadeMeses ? `(+${item.periodicidadeMeses}m)` : ''}
+                                </span>
                               </span>
                             ) : (
                               <span className="text-muted-foreground">-</span>
