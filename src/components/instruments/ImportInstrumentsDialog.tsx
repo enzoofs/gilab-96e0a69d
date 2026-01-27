@@ -24,6 +24,7 @@ interface ParsedInstrument {
   nome: string;
   tipo: string;
   tipoId?: string; // ID do tipo de instrumento encontrado
+  tipoNome?: string; // Nome do tipo vinculado
   tipoMatchWarning?: string; // Aviso se tipo não encontrado
   status: string;
   fabricante?: string;
@@ -37,14 +38,55 @@ interface ParsedInstrument {
 const VALID_CATEGORIES: InstrumentCategory[] = ['dimensional', 'massa', 'pressao', 'temperatura', 'torque', 'eletrico', 'magnetico', 'outro'];
 const VALID_STATUSES: InstrumentStatus[] = ['disponivel', 'em_uso', 'calibracao', 'manutencao', 'inativo'];
 
-// Normalize text for matching (remove accents, trim, lowercase, collapse spaces)
+/**
+ * Normaliza texto para matching robusto de tipos
+ * - Remove acentos
+ * - Trim e lowercase
+ * - Colapsa múltiplos espaços
+ * - Normaliza hífens/travessões para "-"
+ * - Remove pontuação não essencial
+ */
 function normalizeForMatch(text: string): string {
   return text
     .toLowerCase()
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "") // Remove accents
-    .replace(/\s+/g, " ") // Collapse multiple spaces
+    .replace(/[\u0300-\u036f]/g, "") // Remove acentos
+    .replace(/[–—―]/g, "-") // Normaliza travessões para hífen
+    .replace(/[.,;:!?'"()[\]{}]/g, "") // Remove pontuação
+    .replace(/\s+/g, " ") // Colapsa múltiplos espaços
     .trim();
+}
+
+/**
+ * Cria índice de tipos por chave normalizada
+ */
+function createTypeIndex(types: { id: string; nome: string }[]): Map<string, { id: string; nome: string }> {
+  const index = new Map<string, { id: string; nome: string }>();
+  for (const type of types) {
+    const key = normalizeForMatch(type.nome);
+    index.set(key, { id: type.id, nome: type.nome });
+  }
+  return index;
+}
+
+/**
+ * Tenta encontrar tipo por match parcial (contains)
+ * Retorna apenas se houver exatamente 1 candidato
+ */
+function findTypeByPartialMatch(
+  normalizedInput: string, 
+  typeIndex: Map<string, { id: string; nome: string }>
+): { id: string; nome: string } | null {
+  const candidates: { id: string; nome: string }[] = [];
+  
+  for (const [key, type] of typeIndex) {
+    if (key.includes(normalizedInput) || normalizedInput.includes(key)) {
+      candidates.push(type);
+    }
+  }
+  
+  // Retorna apenas se houver exatamente 1 candidato (não ambíguo)
+  return candidates.length === 1 ? candidates[0] : null;
 }
 
 export default function ImportInstrumentsDialog({ open, onOpenChange, onSuccess }: ImportInstrumentsDialogProps) {
@@ -102,6 +144,7 @@ export default function ImportInstrumentsDialog({ open, onOpenChange, onSuccess 
 
       const locations = getLocations();
       const instrumentTypes = getInstrumentTypes().filter(t => t.ativo);
+      const typeIndex = createTypeIndex(instrumentTypes);
       const parsed: ParsedInstrument[] = [];
 
       for (let i = 1; i < jsonData.length; i++) {
@@ -117,18 +160,31 @@ export default function ImportInstrumentsDialog({ open, onOpenChange, onSuccess 
         const local = localIndex !== -1 ? String(row[localIndex] || '').trim() : undefined;
         const unidade = unidadeIndex !== -1 ? String(row[unidadeIndex] || '').trim() : undefined;
 
-        // Match tipo by name (normalized)
+        // Match tipo by name (normalized) com fallback para match parcial
         let tipoId: string | undefined;
+        let tipoNome: string | undefined;
         let tipoMatchWarning: string | undefined;
         
         if (tipo) {
           const normalizedTipo = normalizeForMatch(tipo);
-          const matchedType = instrumentTypes.find(t => normalizeForMatch(t.nome) === normalizedTipo);
           
-          if (matchedType) {
-            tipoId = matchedType.id;
+          // 1) Tentar match exato por chave normalizada
+          const exactMatch = typeIndex.get(normalizedTipo);
+          
+          if (exactMatch) {
+            tipoId = exactMatch.id;
+            tipoNome = exactMatch.nome;
           } else {
-            tipoMatchWarning = `Tipo não encontrado: "${tipo}" → aplicado "outro"`;
+            // 2) Tentar match parcial (apenas se não ambíguo)
+            const partialMatch = findTypeByPartialMatch(normalizedTipo, typeIndex);
+            
+            if (partialMatch) {
+              tipoId = partialMatch.id;
+              tipoNome = partialMatch.nome;
+            } else {
+              // 3) Fallback: manter "outro" e registrar aviso
+              tipoMatchWarning = `Tipo não encontrado: "${tipo}"`;
+            }
           }
         }
 
@@ -152,6 +208,7 @@ export default function ImportInstrumentsDialog({ open, onOpenChange, onSuccess 
           nome,
           tipo: tipo || 'outro',
           tipoId,
+          tipoNome,
           tipoMatchWarning,
           status,
           fabricante,
@@ -187,7 +244,8 @@ export default function ImportInstrumentsDialog({ open, onOpenChange, onSuccess 
     setIsLoading(true);
     const locations = getLocations();
     let imported = 0;
-    const typeWarnings: string[] = [];
+    const linkedTypes: string[] = [];
+    const failedTypes: string[] = [];
 
     for (const item of validItems) {
       // Encontrar local pelo nome
@@ -208,9 +266,11 @@ export default function ImportInstrumentsDialog({ open, onOpenChange, onSuccess 
         status = item.status as InstrumentStatus;
       }
 
-      // Track type warnings
-      if (item.tipoMatchWarning) {
-        typeWarnings.push(item.tipoMatchWarning);
+      // Track type linking results
+      if (item.tipoId && item.tipoNome) {
+        linkedTypes.push(`${item.tag} → ${item.tipoNome}`);
+      } else if (item.tipo && item.tipo !== 'outro') {
+        failedTypes.push(`${item.tag} → Tipo NÃO encontrado: "${item.tipo}"`);
       }
 
       const now = new Date().toISOString();
@@ -236,7 +296,7 @@ export default function ImportInstrumentsDialog({ open, onOpenChange, onSuccess 
     // Log e backup
     addLog(
       'instrumentos_importados',
-      `Importou ${imported} instrumento(s) via planilha`,
+      `Importou ${imported} instrumento(s) via planilha (${linkedTypes.length} com tipo vinculado)`,
       user.nome,
       user.id
     );
@@ -244,11 +304,23 @@ export default function ImportInstrumentsDialog({ open, onOpenChange, onSuccess 
 
     setIsLoading(false);
     
-    // Show result with type warnings
-    if (typeWarnings.length > 0) {
-      const uniqueWarnings = [...new Set(typeWarnings)];
-      toast.warning(`${imported} instrumento(s) importado(s). ${uniqueWarnings.length} tipo(s) não encontrado(s).`, {
-        description: uniqueWarnings.slice(0, 3).join('\n'),
+    // Mostrar relatório detalhado
+    const linkedCount = linkedTypes.length;
+    const failedCount = failedTypes.length;
+    
+    if (failedCount > 0 && linkedCount > 0) {
+      toast.warning(`${imported} importado(s): ${linkedCount} com tipo, ${failedCount} sem tipo`, {
+        description: failedTypes.slice(0, 3).join('\n'),
+        duration: 10000,
+      });
+    } else if (failedCount > 0) {
+      toast.warning(`${imported} importado(s). ${failedCount} tipo(s) não encontrado(s).`, {
+        description: failedTypes.slice(0, 3).join('\n'),
+        duration: 10000,
+      });
+    } else if (linkedCount > 0) {
+      toast.success(`${imported} importado(s) com sucesso! ${linkedCount} tipo(s) vinculado(s).`, {
+        description: linkedTypes.slice(0, 3).join('\n'),
         duration: 8000,
       });
     } else {
@@ -362,15 +434,17 @@ export default function ImportInstrumentsDialog({ open, onOpenChange, onSuccess 
                         <TableCell className="font-mono">{item.tag}</TableCell>
                         <TableCell>{item.nome}</TableCell>
                         <TableCell>
-                          <div className="flex flex-col">
-                            <span>{item.tipo}</span>
-                            {item.tipoId && (
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-xs">{item.tipo || '-'}</span>
+                            {item.tipoId && item.tipoNome && (
                               <Badge variant="outline" className="text-[10px] w-fit text-success border-success/30">
-                                Vinculado
+                                → {item.tipoNome}
                               </Badge>
                             )}
                             {item.tipoMatchWarning && (
-                              <span className="text-[10px] text-warning">→ outro</span>
+                              <Badge variant="outline" className="text-[10px] w-fit text-warning border-warning/30">
+                                → outro
+                              </Badge>
                             )}
                           </div>
                         </TableCell>
