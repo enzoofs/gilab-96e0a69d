@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { getInstruments, getLocations, getInstrumentTypes, addInstrument, updateInstrument, generateId, addLog, getLocationById, getInstrumentTypeById } from '@/lib/storage';
+import { getInstruments, getLocations, getInstrumentTypes, addInstrument, updateInstrument, generateId, addLog, getLocationById, getInstrumentTypeById, getOpenMaintenanceByInstrument } from '@/lib/storage';
 import { markBackupOutdated } from '@/lib/backupStatus';
 import { getCalibrationInfo, CALIBRATION_STATUS_CONFIG } from '@/lib/calibration';
 import type { Instrument, InstrumentType, InstrumentCategory, InstrumentStatus, Location, MeasurementUnit, InstrumentTechnology } from '@/types';
@@ -17,6 +17,7 @@ import { toast } from 'sonner';
 import { Plus, Pencil, Package, Eye, ArrowLeftRight, Upload } from 'lucide-react';
 import ExchangeDialog from '@/components/exchanges/ExchangeDialog';
 import ImportDataDialog from '@/components/import/ImportDataDialog';
+import RegisterMaintenanceDialog from '@/components/maintenance/RegisterMaintenanceDialog';
 import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
@@ -66,6 +67,11 @@ export default function InstrumentsPage() {
   const [editingInstrument, setEditingInstrument] = useState<Instrument | null>(null);
   const [isExchangeDialogOpen, setIsExchangeDialogOpen] = useState(false);
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
+  
+  // Maintenance dialog state
+  const [isMaintenanceDialogOpen, setIsMaintenanceDialogOpen] = useState(false);
+  const [pendingMaintenanceInstrument, setPendingMaintenanceInstrument] = useState<Instrument | null>(null);
+  const [previousStatus, setPreviousStatus] = useState<InstrumentStatus | null>(null);
 
   // Filters
   const [filterLocal, setFilterLocal] = useState<string>('all');
@@ -179,7 +185,66 @@ export default function InstrumentsPage() {
     const now = new Date().toISOString();
 
     if (editingInstrument) {
-      // Editar
+      // Verificar se está mudando para "manutencao"
+      const wasNotMaintenance = editingInstrument.status !== 'manutencao';
+      const isNowMaintenance = formData.status === 'manutencao';
+      
+      if (wasNotMaintenance && isNowMaintenance) {
+        // Verificar se já existe manutenção aberta
+        const existingMaintenance = getOpenMaintenanceByInstrument(editingInstrument.id);
+        
+        if (existingMaintenance) {
+          // Já existe manutenção aberta - só atualiza o status
+          updateInstrument(editingInstrument.id, {
+            tag: formData.tag.trim(),
+            nome: formData.nome.trim(),
+            tipoInstrumentoId: formData.tipoInstrumentoId,
+            localAtualId: formData.localAtualId || undefined,
+            status: formData.status,
+            observacoes: formData.observacoes.trim() || undefined,
+            fabricante: formData.fabricante.trim(),
+            faixa: formData.faixa.trim() || undefined,
+            tecnologia: formData.tecnologia || undefined,
+            unidadeMedicao: formData.unidadeMedicao,
+          });
+          addLog('instrumento_editado', `Instrumento "${formData.tag}" editado`, user?.nome || '', user?.id || '', editingInstrument.id);
+          markBackupOutdated();
+          toast.success('Instrumento atualizado com sucesso!');
+          setIsDialogOpen(false);
+          refreshInstruments();
+        } else {
+          // Precisa registrar nova manutenção - salva dados e abre modal
+          setPreviousStatus(editingInstrument.status);
+          
+          // Atualiza instrumento com dados do formulário (exceto status por enquanto)
+          updateInstrument(editingInstrument.id, {
+            tag: formData.tag.trim(),
+            nome: formData.nome.trim(),
+            tipoInstrumentoId: formData.tipoInstrumentoId,
+            localAtualId: formData.localAtualId || undefined,
+            status: 'manutencao', // Define status como manutenção
+            observacoes: formData.observacoes.trim() || undefined,
+            fabricante: formData.fabricante.trim(),
+            faixa: formData.faixa.trim() || undefined,
+            tecnologia: formData.tecnologia || undefined,
+            unidadeMedicao: formData.unidadeMedicao,
+          });
+          
+          // Cria instrumento temporário com dados atualizados para o modal
+          const updatedInstrument: Instrument = {
+            ...editingInstrument,
+            tag: formData.tag.trim(),
+            nome: formData.nome.trim(),
+          };
+          
+          setPendingMaintenanceInstrument(updatedInstrument);
+          setIsDialogOpen(false);
+          setIsMaintenanceDialogOpen(true);
+        }
+        return;
+      }
+
+      // Edição normal (não está entrando em manutenção)
       updateInstrument(editingInstrument.id, {
         tag: formData.tag.trim(),
         nome: formData.nome.trim(),
@@ -220,6 +285,17 @@ export default function InstrumentsPage() {
         dataCriacao: now,
         dataAtualizacao: now,
       };
+      
+      // Se novo instrumento está sendo criado com status manutenção
+      if (formData.status === 'manutencao') {
+        addInstrument(newInstrument);
+        setPreviousStatus('disponivel');
+        setPendingMaintenanceInstrument(newInstrument);
+        setIsDialogOpen(false);
+        setIsMaintenanceDialogOpen(true);
+        return;
+      }
+      
       addInstrument(newInstrument);
       addLog('instrumento_criado', `Instrumento "${formData.tag}" criado`, user?.nome || '', user?.id || '', newInstrument.id);
       markBackupOutdated();
@@ -227,6 +303,28 @@ export default function InstrumentsPage() {
     }
 
     setIsDialogOpen(false);
+    refreshInstruments();
+  };
+
+  // Callback quando registro de manutenção é confirmado
+  const handleMaintenanceSuccess = () => {
+    setIsMaintenanceDialogOpen(false);
+    setPendingMaintenanceInstrument(null);
+    setPreviousStatus(null);
+    refreshInstruments();
+  };
+
+  // Callback quando registro de manutenção é cancelado
+  const handleMaintenanceCancel = () => {
+    // Reverter status do instrumento
+    if (pendingMaintenanceInstrument && previousStatus) {
+      updateInstrument(pendingMaintenanceInstrument.id, { status: previousStatus });
+      markBackupOutdated();
+      toast.info('Status do instrumento revertido');
+    }
+    setIsMaintenanceDialogOpen(false);
+    setPendingMaintenanceInstrument(null);
+    setPreviousStatus(null);
     refreshInstruments();
   };
 
@@ -651,6 +749,17 @@ export default function InstrumentsPage() {
         open={isImportDialogOpen}
         onOpenChange={setIsImportDialogOpen}
         onSuccess={refreshInstruments}
+      />
+
+      {/* Register Maintenance Dialog */}
+      <RegisterMaintenanceDialog
+        open={isMaintenanceDialogOpen}
+        onOpenChange={setIsMaintenanceDialogOpen}
+        instrument={pendingMaintenanceInstrument}
+        userId={user?.id || ''}
+        userName={user?.nome || ''}
+        onSuccess={handleMaintenanceSuccess}
+        onCancel={handleMaintenanceCancel}
       />
     </div>
   );

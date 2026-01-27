@@ -7,6 +7,7 @@ import type {
   Calibration,
   Movement,
   Maintenance,
+  MaintenanceRecord,
   LogEntry,
   AppConfig,
   BackupData,
@@ -23,6 +24,7 @@ const STORAGE_KEYS = {
   CALIBRACOES: 'app_calibracoes',
   MOVIMENTACOES: 'app_movimentacoes',
   MANUTENCOES: 'app_manutencoes',
+  MANUTENCOES_RECORDS: 'app_manutencoes_records',  // Novo fluxo de manutenções
   LOGS: 'app_logs',
   CONFIG: 'app_config',
   SESSION: 'app_session',
@@ -255,7 +257,7 @@ export function updateMovement(id: string, updates: Partial<Movement>): void {
   }
 }
 
-// ============= MANUTENÇÕES =============
+// ============= MANUTENÇÕES (LEGADO) =============
 
 export function getMaintenances(): Maintenance[] {
   return getFromStorage<Maintenance[]>(STORAGE_KEYS.MANUTENCOES, []);
@@ -283,6 +285,44 @@ export function updateMaintenance(id: string, updates: Partial<Maintenance>): vo
     saveMaintenances(maintenances);
   }
 }
+
+// ============= MANUTENÇÕES RECORDS (NOVO FLUXO) =============
+
+export function getMaintenanceRecords(): MaintenanceRecord[] {
+  return getFromStorage<MaintenanceRecord[]>(STORAGE_KEYS.MANUTENCOES_RECORDS, []);
+}
+
+export function saveMaintenanceRecords(records: MaintenanceRecord[]): void {
+  saveToStorage(STORAGE_KEYS.MANUTENCOES_RECORDS, records);
+}
+
+export function getMaintenanceRecordsByInstrument(instrumentId: string): MaintenanceRecord[] {
+  return getMaintenanceRecords().filter(m => m.instrumentoId === instrumentId);
+}
+
+export function getOpenMaintenanceByInstrument(instrumentId: string): MaintenanceRecord | undefined {
+  return getMaintenanceRecords().find(m => m.instrumentoId === instrumentId && m.statusManutencao === 'aberta');
+}
+
+export function addMaintenanceRecord(record: MaintenanceRecord): void {
+  const records = getMaintenanceRecords();
+  records.push(record);
+  saveMaintenanceRecords(records);
+}
+
+export function updateMaintenanceRecord(id: string, updates: Partial<MaintenanceRecord>): void {
+  const records = getMaintenanceRecords();
+  const index = records.findIndex(m => m.id === id);
+  if (index !== -1) {
+    records[index] = { ...records[index], ...updates, dataAtualizacao: new Date().toISOString() };
+    saveMaintenanceRecords(records);
+  }
+}
+
+export function getMaintenanceRecordById(id: string): MaintenanceRecord | undefined {
+  return getMaintenanceRecords().find(m => m.id === id);
+}
+
 
 // ============= LOGS =============
 
