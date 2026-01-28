@@ -21,7 +21,7 @@ export function getStatusBadgeProps(status: InstrumentStatus): StatusBadgeProps 
     case 'em_uso':
       return {
         label: 'Em Uso',
-        className: 'bg-violet-500/15 text-violet-700 dark:text-violet-400 border-violet-500/30 hover:bg-violet-500/20',
+        className: 'bg-violet-500/30 text-violet-700 dark:text-violet-300 border-violet-500/50 hover:bg-violet-500/40',
       };
     case 'calibracao':
       return {
