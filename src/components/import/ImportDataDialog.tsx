@@ -24,6 +24,7 @@ import {
 import { markBackupOutdated } from '@/lib/backupStatus';
 import { calculateConformity } from '@/lib/calibration';
 import type { Instrument, InstrumentCategory, InstrumentStatus, MeasurementUnit, Location, LocationType, InstrumentTechnology, Calibration, CalibrationResult, InstrumentType } from '@/types';
+import { getStatusBadgeProps } from '@/lib/instrumentStatus';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 
@@ -44,6 +45,92 @@ interface ParsedLocation {
   rowNumber: number;
 }
 
+interface ParsedStatusResult {
+  status: InstrumentStatus;
+  valid: boolean;
+  original: string;
+  warning?: string;  // Aviso se usou fallback
+}
+
+/**
+ * Parseia texto de status da planilha para o enum interno
+ * Mapeia variações comuns (acentos, sinônimos, etc.)
+ */
+function parseInstrumentStatus(value: unknown): ParsedStatusResult {
+  const raw = String(value || '').trim();
+  if (!raw) {
+    return { status: 'disponivel', valid: true, original: '', warning: undefined };
+  }
+  
+  // Normalizar: lowercase, remover acentos, trocar espaços por underscore
+  const normalized = raw
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '') // Remove acentos
+    .replace(/\s+/g, '_')            // Espaços para underscore
+    .trim();
+  
+  // Mapeamento de variações para status válidos
+  const statusMap: Record<string, InstrumentStatus> = {
+    // disponivel
+    'disponivel': 'disponivel',
+    'livre': 'disponivel',
+    'dispon': 'disponivel',
+    'available': 'disponivel',
+    'ok': 'disponivel',
+    
+    // em_uso
+    'em_uso': 'em_uso',
+    'uso': 'em_uso',
+    'usando': 'em_uso',
+    'em_trabalho': 'em_uso',
+    'in_use': 'em_uso',
+    'ocupado': 'em_uso',
+    
+    // calibracao
+    'calibracao': 'calibracao',
+    'calibrar': 'calibracao',
+    'em_calibracao': 'calibracao',
+    'calibration': 'calibracao',
+    
+    // manutencao
+    'manutencao': 'manutencao',
+    'manut': 'manutencao',
+    'em_manutencao': 'manutencao',
+    'reparo': 'manutencao',
+    'maintenance': 'manutencao',
+    'conserto': 'manutencao',
+    
+    // inativo
+    'inativo': 'inativo',
+    'baixa': 'inativo',
+    'descartado': 'inativo',
+    'desativado': 'inativo',
+    'inactive': 'inativo',
+    'fora_de_uso': 'inativo',
+  };
+  
+  // Tentar match direto
+  if (statusMap[normalized]) {
+    return { status: statusMap[normalized], valid: true, original: raw };
+  }
+  
+  // Tentar match parcial (contains)
+  for (const [key, status] of Object.entries(statusMap)) {
+    if (normalized.includes(key) || key.includes(normalized)) {
+      return { status, valid: true, original: raw };
+    }
+  }
+  
+  // Status não reconhecido - usar fallback com aviso
+  return { 
+    status: 'disponivel', 
+    valid: true,  // Linha ainda é válida, mas com aviso
+    original: raw,
+    warning: `Status "${raw}" não reconhecido → assumido "Disponível"`
+  };
+}
+
 interface ParsedInstrument {
   codigo: string;
   descricao: string;
@@ -51,7 +138,9 @@ interface ParsedInstrument {
   tipoId?: string;            // ID do tipo encontrado
   tipoNome?: string;          // Nome do tipo vinculado
   tipoMatchWarning?: string;  // Aviso se tipo não encontrado
-  status: string;
+  statusRaw: string;          // Status original da planilha
+  statusParsed: InstrumentStatus; // Status parseado
+  statusWarning?: string;     // Aviso se status usou fallback
   local: string;
   faixa?: string;
   unidade?: string;
@@ -256,7 +345,8 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
       if (!codigo && !descricao) continue;
       
       const tipoRaw = tipoIndex !== -1 ? String(row[tipoIndex] || '').trim() : '';
-      const status = statusIndex !== -1 ? String(row[statusIndex] || 'disponivel').toLowerCase().trim() : 'disponivel';
+      const statusRaw = statusIndex !== -1 ? row[statusIndex] : '';
+      const parsedStatus = parseInstrumentStatus(statusRaw);
       const local = localIndex !== -1 ? String(row[localIndex] || '').trim() : '';
       const faixa = faixaIndex !== -1 ? String(row[faixaIndex] || '').trim() : undefined;
       const unidade = unidadeIndex !== -1 ? String(row[unidadeIndex] || '').trim() : undefined;
@@ -329,7 +419,9 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
         tipoId,
         tipoNome,
         tipoMatchWarning,
-        status,
+        statusRaw: parsedStatus.original,
+        statusParsed: parsedStatus.status,
+        statusWarning: parsedStatus.warning,
         local,
         faixa,
         unidade,
@@ -500,11 +592,8 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
         categoria = tipoLower as InstrumentCategory;
       }
       
-      // Normalize status
-      let status: InstrumentStatus = 'disponivel';
-      if (VALID_STATUSES.includes(item.status as InstrumentStatus)) {
-        status = item.status as InstrumentStatus;
-      }
+      // Use already parsed status from import preview
+      const status: InstrumentStatus = item.statusParsed;
       
       // Normalize tecnologia (handle accents)
       let tecnologia: InstrumentTechnology | undefined;
@@ -837,51 +926,67 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
                       <Table>
                         <TableHeader>
                           <TableRow>
-                            <TableHead className="w-[50px]">Status</TableHead>
+                            <TableHead className="w-[50px]">Valid.</TableHead>
                             <TableHead className="w-[50px]">Linha</TableHead>
                             <TableHead>Código</TableHead>
                             <TableHead>Descrição</TableHead>
+                            <TableHead>Status Instr.</TableHead>
                             <TableHead>Tipo</TableHead>
                             <TableHead>Local</TableHead>
                             <TableHead>Erro</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {parsedInstruments.map((item, index) => (
-                            <TableRow key={index} className={!item.valid ? 'bg-destructive/5' : item.tipoMatchWarning ? 'bg-warning/5' : ''}>
-                              <TableCell>
-                                {item.valid ? (
-                                  <CheckCircle2 className="h-4 w-4 text-green-500" />
-                                ) : (
-                                  <X className="h-4 w-4 text-destructive" />
-                                )}
-                              </TableCell>
-                              <TableCell className="text-muted-foreground text-xs">
-                                {item.rowNumber}
-                              </TableCell>
-                              <TableCell className="font-mono font-medium">{item.codigo}</TableCell>
-                              <TableCell className="max-w-[200px] truncate">{item.descricao}</TableCell>
-                              <TableCell>
-                                <div className="flex flex-col gap-0.5">
-                                  <span className="text-xs">{item.tipo || '-'}</span>
-                                  {item.tipoId && item.tipoNome && (
-                                    <Badge variant="outline" className="text-[10px] w-fit text-green-600 border-green-500/30">
-                                      ✓ {item.tipoNome}
-                                    </Badge>
+                          {parsedInstruments.map((item, index) => {
+                            const statusBadge = getStatusBadgeProps(item.statusParsed);
+                            return (
+                              <TableRow key={index} className={!item.valid ? 'bg-destructive/5' : item.tipoMatchWarning || item.statusWarning ? 'bg-warning/5' : ''}>
+                                <TableCell>
+                                  {item.valid ? (
+                                    <CheckCircle2 className="h-4 w-4 text-green-500" />
+                                  ) : (
+                                    <X className="h-4 w-4 text-destructive" />
                                   )}
-                                  {item.tipoMatchWarning && (
-                                    <Badge variant="outline" className="text-[10px] w-fit text-amber-600 border-amber-500/30">
-                                      ⚠ Sem vínculo
+                                </TableCell>
+                                <TableCell className="text-muted-foreground text-xs">
+                                  {item.rowNumber}
+                                </TableCell>
+                                <TableCell className="font-mono font-medium">{item.codigo}</TableCell>
+                                <TableCell className="max-w-[150px] truncate">{item.descricao}</TableCell>
+                                <TableCell>
+                                  <div className="flex flex-col gap-0.5">
+                                    <Badge variant="outline" className={`text-[10px] w-fit ${statusBadge.className}`}>
+                                      {statusBadge.label}
                                     </Badge>
-                                  )}
-                                </div>
-                              </TableCell>
-                              <TableCell>{item.local || '-'}</TableCell>
-                              <TableCell className="text-destructive text-xs max-w-[150px] truncate">
-                                {item.error}
-                              </TableCell>
-                            </TableRow>
-                          ))}
+                                    {item.statusWarning && (
+                                      <span className="text-[9px] text-amber-600" title={item.statusWarning}>
+                                        ⚠ {item.statusRaw || 'vazio'}
+                                      </span>
+                                    )}
+                                  </div>
+                                </TableCell>
+                                <TableCell>
+                                  <div className="flex flex-col gap-0.5">
+                                    <span className="text-xs">{item.tipo || '-'}</span>
+                                    {item.tipoId && item.tipoNome && (
+                                      <Badge variant="outline" className="text-[10px] w-fit text-green-600 border-green-500/30">
+                                        ✓ {item.tipoNome}
+                                      </Badge>
+                                    )}
+                                    {item.tipoMatchWarning && (
+                                      <Badge variant="outline" className="text-[10px] w-fit text-amber-600 border-amber-500/30">
+                                        ⚠ Sem vínculo
+                                      </Badge>
+                                    )}
+                                  </div>
+                                </TableCell>
+                                <TableCell>{item.local || '-'}</TableCell>
+                                <TableCell className="text-destructive text-xs max-w-[120px] truncate">
+                                  {item.error}
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
                         </TableBody>
                       </Table>
                     </ScrollArea>
