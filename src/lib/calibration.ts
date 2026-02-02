@@ -2,6 +2,17 @@
 
 import type { Calibration, CalibrationStatus, CalibrationResult } from '@/types';
 import { getCalibrationsByInstrument } from './storage';
+import { addMonths, endOfMonth } from 'date-fns';
+
+/**
+ * Calcula a data de vencimento da calibração.
+ * Regra: vencimento = último dia do mês correspondente após o período de validade.
+ * Exemplo: Calibração em 02/02/2025 + 12 meses = 28/02/2026 (último dia de fevereiro)
+ */
+export function calculateExpirationDate(calibrationDate: Date, periodicityMonths: number): Date {
+  const dateAfterPeriod = addMonths(calibrationDate, periodicityMonths);
+  return endOfMonth(dateAfterPeriod);
+}
 
 /**
  * Calcula se a calibração é conforme baseado na regra: |Erro| + Incerteza ≤ EMA

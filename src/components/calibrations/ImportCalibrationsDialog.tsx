@@ -18,11 +18,11 @@ import {
   getCalibrations
 } from '@/lib/storage';
 import { markBackupOutdated } from '@/lib/backupStatus';
-import { calculateConformity } from '@/lib/calibration';
+import { calculateConformity, calculateExpirationDate } from '@/lib/calibration';
 import type { Calibration, CalibrationResult } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
-import { format, parseISO, addMonths, isValid } from 'date-fns';
+import { format, parseISO, isValid } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 
 interface ImportCalibrationsDialogProps {
@@ -266,11 +266,11 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
           dataVencimento = dataVencimentoPlanilha.toISOString();
           dataVencimentoOrigem = 'planilha';
         } else if (instrument && dataCalibracao) {
-          // Calcula a partir da periodicidade do tipo
+          // Calcula a partir da periodicidade do tipo (último dia do mês)
           const tipo = instrument.tipoInstrumentoId ? getInstrumentTypeById(instrument.tipoInstrumentoId) : null;
           if (tipo?.periodicidadeCalibracaoMeses) {
             periodicidadeMeses = tipo.periodicidadeCalibracaoMeses;
-            const vencimento = addMonths(dataCalibracao, periodicidadeMeses);
+            const vencimento = calculateExpirationDate(dataCalibracao, periodicidadeMeses);
             dataVencimento = vencimento.toISOString();
             dataVencimentoOrigem = 'calculado';
           }
