@@ -13,7 +13,7 @@ import {
   getInstrumentTypeById
 } from '@/lib/storage';
 import { markBackupOutdated } from '@/lib/backupStatus';
-import { calculateConformity, CALIBRATION_STATUS_CONFIG, getCalibrationStatus } from '@/lib/calibration';
+import { calculateConformity, CALIBRATION_STATUS_CONFIG, getCalibrationStatus, calculateExpirationDate } from '@/lib/calibration';
 import type { Instrument, Calibration, CalibrationResult } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,7 +28,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { toast } from 'sonner';
 import { Plus, Pencil, Trash2, Calendar as CalendarIcon, CheckCircle2, XCircle, AlertTriangle, AlertCircle, Upload, Eye } from 'lucide-react';
-import { format, parseISO, addMonths, differenceInDays } from 'date-fns';
+import { format, parseISO, differenceInDays } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import ImportCalibrationsDialog from '@/components/calibrations/ImportCalibrationsDialog';
@@ -82,10 +82,10 @@ export default function CalibrationsPage() {
     return tipo?.periodicidadeCalibracaoMeses || null;
   }, [formData.instrumentoId]);
 
-  // Data de vencimento calculada
+  // Data de vencimento calculada (último dia do mês após período)
   const calculatedVencimento = useMemo(() => {
     if (!formData.dataCalibracao || !selectedInstrumentPeriodicity) return null;
-    return addMonths(formData.dataCalibracao, selectedInstrumentPeriodicity);
+    return calculateExpirationDate(formData.dataCalibracao, selectedInstrumentPeriodicity);
   }, [formData.dataCalibracao, selectedInstrumentPeriodicity]);
 
   // Cálculo automático de conformidade
@@ -221,8 +221,8 @@ export default function CalibrationsPage() {
       return;
     }
 
-    // Calcular data de vencimento automaticamente
-    const dataVencimento = addMonths(formData.dataCalibracao, tipo.periodicidadeCalibracaoMeses);
+    // Calcular data de vencimento automaticamente (último dia do mês)
+    const dataVencimento = calculateExpirationDate(formData.dataCalibracao, tipo.periodicidadeCalibracaoMeses);
 
     const erro = parseFloat(formData.erro);
     const incerteza = parseFloat(formData.incerteza);

@@ -53,7 +53,7 @@ export type MaintenanceRecordStatus = 'aberta' | 'fechada';
 export type ReturnCondition = 'perfeito' | 'com_ressalvas' | 'necessita_manutencao';
 
 // Tipo de local
-export type LocationType = 'maquina' | 'setor';
+export type LocationType = 'maquina' | 'setor' | 'pessoa';
 
 // Destino de saída para troca
 export type ExitDestination = 'disponivel' | 'calibracao' | 'manutencao';

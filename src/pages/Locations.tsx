@@ -11,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
-import { Plus, Pencil, MapPin, Building2, Cog } from 'lucide-react';
+import { Plus, Pencil, MapPin, Building2, Cog, User } from 'lucide-react';
 
 export default function LocationsPage() {
   const { user } = useAuth();
@@ -116,11 +116,21 @@ export default function LocationsPage() {
   };
 
   const getTipoIcon = (tipo: LocationType) => {
-    return tipo === 'maquina' ? <Cog className="w-4 h-4" /> : <Building2 className="w-4 h-4" />;
+    switch (tipo) {
+      case 'maquina': return <Cog className="w-4 h-4" />;
+      case 'setor': return <Building2 className="w-4 h-4" />;
+      case 'pessoa': return <User className="w-4 h-4" />;
+      default: return <MapPin className="w-4 h-4" />;
+    }
   };
 
   const getTipoLabel = (tipo: LocationType) => {
-    return tipo === 'maquina' ? 'Máquina' : 'Setor';
+    switch (tipo) {
+      case 'maquina': return 'Máquina';
+      case 'setor': return 'Setor';
+      case 'pessoa': return 'Pessoa';
+      default: return tipo;
+    }
   };
 
   return (
@@ -160,6 +170,7 @@ export default function LocationsPage() {
                 <SelectItem value="all">Todos</SelectItem>
                 <SelectItem value="maquina">Máquina</SelectItem>
                 <SelectItem value="setor">Setor</SelectItem>
+                <SelectItem value="pessoa">Pessoa</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -290,6 +301,12 @@ export default function LocationsPage() {
                     <div className="flex items-center gap-2">
                       <Building2 className="w-4 h-4" />
                       Setor
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="pessoa">
+                    <div className="flex items-center gap-2">
+                      <User className="w-4 h-4" />
+                      Pessoa
                     </div>
                   </SelectItem>
                 </SelectContent>
