@@ -216,7 +216,41 @@ interface ImportResult {
 
 const VALID_CATEGORIES: InstrumentCategory[] = ['dimensional', 'massa', 'pressao', 'temperatura', 'torque', 'eletrico', 'outro'];
 const VALID_STATUSES: InstrumentStatus[] = ['disponivel', 'em_uso', 'calibracao', 'manutencao', 'inativo'];
-const VALID_LOCATION_TYPES: LocationType[] = ['maquina', 'setor'];
+const VALID_LOCATION_TYPES: LocationType[] = ['maquina', 'setor', 'pessoa'];
+
+/**
+ * Normaliza tipo de local para matching robusto
+ * - Trim, lowercase, remove acentos
+ * - Aceita variações comuns (Máquina, PESSOA, etc.)
+ */
+function normalizeLocationType(value: string): LocationType | null {
+  if (!value) return null;
+  
+  const normalized = value
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, ''); // Remove acentos
+  
+  // Mapeamento de variações para tipos válidos
+  const typeMap: Record<string, LocationType> = {
+    'maquina': 'maquina',
+    'máquina': 'maquina',
+    'machine': 'maquina',
+    'equipamento': 'maquina',
+    'setor': 'setor',
+    'sector': 'setor',
+    'departamento': 'setor',
+    'area': 'setor',
+    'pessoa': 'pessoa',
+    'person': 'pessoa',
+    'colaborador': 'pessoa',
+    'funcionario': 'pessoa',
+    'operador': 'pessoa',
+  };
+  
+  return typeMap[normalized] || null;
+}
 
 export default function ImportDataDialog({ open, onOpenChange, onSuccess }: ImportDataDialogProps) {
   const { user } = useAuth();
@@ -269,7 +303,11 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
       
       if (!nome) continue;
       
-      const tipo = tipoIndex !== -1 ? String(row[tipoIndex] || 'setor').toLowerCase().trim() : 'setor';
+      // Normalizar tipo com função robusta
+      const tipoRaw = tipoIndex !== -1 ? String(row[tipoIndex] || 'setor').trim() : 'setor';
+      const tipoNormalized = normalizeLocationType(tipoRaw);
+      const tipo = tipoNormalized || tipoRaw.toLowerCase(); // Usa normalizado ou original para erro
+      
       const descricao = descricaoIndex !== -1 ? String(row[descricaoIndex] || '').trim() : undefined;
       const ativoRaw = ativoIndex !== -1 ? row[ativoIndex] : true;
       const ativo = ativoRaw === true || ativoRaw === 'true' || ativoRaw === 'sim' || ativoRaw === 1;
@@ -278,7 +316,7 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
       const isDuplicateInSheet = seenNames.has(nameKey);
       seenNames.add(nameKey);
       
-      const existsInSystem = !!getLocationByNameAndType(nome, tipo as LocationType);
+      const existsInSystem = tipoNormalized ? !!getLocationByNameAndType(nome, tipoNormalized) : false;
       
       let valid = true;
       let errorMsg = '';
@@ -289,9 +327,9 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
       } else if (existsInSystem) {
         valid = false;
         errorMsg = 'Já existe no sistema';
-      } else if (!VALID_LOCATION_TYPES.includes(tipo as LocationType)) {
+      } else if (!tipoNormalized) {
         valid = false;
-        errorMsg = `Tipo inválido (use: ${VALID_LOCATION_TYPES.join(', ')})`;
+        errorMsg = `Tipo inválido: "${tipoRaw}" (use: maquina, setor, pessoa)`;
       }
       
       parsed.push({
