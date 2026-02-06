@@ -321,6 +321,7 @@ export default function ImportInstrumentTypesDialog({ open, onOpenChange, onSucc
         id: generateId(),
         nome: item.nome,
         categoria,
+        aplicavelPara: 'todos',
         unidadeMedicao: unidade,
         faixaTrabalho: item.faixaTrabalho,
         resolucao: item.resolucao,

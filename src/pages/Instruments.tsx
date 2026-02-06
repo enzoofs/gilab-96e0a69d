@@ -57,12 +57,28 @@ const MEASUREMENT_UNITS: { value: MeasurementUnit; label: string }[] = [
   { value: 'outro', label: 'Outro' },
 ];
 
-export default function InstrumentsPage() {
+import type { ItemCategory } from '@/types';
+
+interface InstrumentsPageProps {
+  categoriaItem?: ItemCategory;
+}
+
+const CATEGORY_CONFIG: Record<ItemCategory, { title: string; singular: string; plural: string }> = {
+  instrumento: { title: 'Instrumentos', singular: 'Instrumento', plural: 'instrumentos' },
+  balanca: { title: 'Balanças', singular: 'Balança', plural: 'balanças' },
+  amperimetro: { title: 'Amperímetros', singular: 'Amperímetro', plural: 'amperímetros' },
+};
+
+export default function InstrumentsPage({ categoriaItem = 'instrumento' }: InstrumentsPageProps) {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [instruments, setInstruments] = useState<Instrument[]>(getInstruments());
+  const config = CATEGORY_CONFIG[categoriaItem];
+  const allInstruments = getInstruments();
+  const [instruments, setInstruments] = useState<Instrument[]>(
+    allInstruments.filter(i => (i.categoriaItem || 'instrumento') === categoriaItem)
+  );
   const [locations] = useState<Location[]>(getLocations().filter(l => l.ativo));
-  const [instrumentTypes] = useState<InstrumentType[]>(getInstrumentTypes().filter(t => t.ativo));
+  const [instrumentTypes] = useState<InstrumentType[]>(getInstrumentTypes().filter(t => t.ativo && (t.aplicavelPara === categoriaItem || t.aplicavelPara === 'todos' || !t.aplicavelPara)));
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingInstrument, setEditingInstrument] = useState<Instrument | null>(null);
   const [isExchangeDialogOpen, setIsExchangeDialogOpen] = useState(false);
@@ -131,7 +147,7 @@ export default function InstrumentsPage() {
   }, [instrumentsWithCalibration, filterLocal, filterStatus, filterTipo, filterFaixa, filterCalibracao, searchTerm]);
 
   const refreshInstruments = () => {
-    setInstruments(getInstruments());
+    setInstruments(getInstruments().filter(i => (i.categoriaItem || 'instrumento') === categoriaItem));
   };
 
   const openCreateDialog = () => {
@@ -273,6 +289,7 @@ export default function InstrumentsPage() {
         id: generateId(),
         tag: formData.tag.trim(),
         nome: formData.nome.trim(),
+        categoriaItem,
         tipoInstrumentoId: formData.tipoInstrumentoId,
         localAtualId: formData.localAtualId || undefined,
         status: formData.status,
@@ -281,7 +298,7 @@ export default function InstrumentsPage() {
         faixa: formData.faixa.trim() || undefined,
         tecnologia: formData.tecnologia || undefined,
         unidadeMedicao: formData.unidadeMedicao,
-        requerCalibracao: true, // Agora é obrigatório
+        requerCalibracao: true,
         dataCriacao: now,
         dataAtualizacao: now,
       };
@@ -376,8 +393,8 @@ export default function InstrumentsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">Instrumentos</h1>
-          <p className="text-muted-foreground">Gerencie os instrumentos do sistema</p>
+          <h1 className="text-2xl font-bold">{config.title}</h1>
+          <p className="text-muted-foreground">Gerencie os {config.plural} do sistema</p>
         </div>
         <div className="flex gap-2">
           {canEdit && (
@@ -392,7 +409,7 @@ export default function InstrumentsPage() {
               </Button>
               <Button onClick={openCreateDialog}>
                 <Plus className="w-4 h-4 mr-2" />
-                Novo Instrumento
+                Novo {config.singular}
               </Button>
             </>
           )}
@@ -516,7 +533,7 @@ export default function InstrumentsPage() {
               <TableRow>
                 <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">
                   <Package className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                  Nenhum instrumento encontrado
+                  Nenhum {config.singular.toLowerCase()} encontrado
                 </TableCell>
               </TableRow>
             ) : (
@@ -552,7 +569,7 @@ export default function InstrumentsPage() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => navigate(`/instrumentos/${instrument.id}`)}
+                          onClick={() => navigate(`/${categoriaItem === 'instrumento' ? 'instrumentos' : categoriaItem === 'balanca' ? 'balancas' : 'amperimetros'}/${instrument.id}`)}
                         >
                           <Eye className="w-4 h-4" />
                         </Button>
@@ -580,12 +597,12 @@ export default function InstrumentsPage() {
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>
-              {editingInstrument ? 'Editar Instrumento' : 'Novo Instrumento'}
+              {editingInstrument ? `Editar ${config.singular}` : `Novo ${config.singular}`}
             </DialogTitle>
             <DialogDescription>
               {editingInstrument 
-                ? 'Atualize as informações do instrumento'
-                : 'Preencha as informações para criar um novo instrumento'
+                ? `Atualize as informações do ${config.singular.toLowerCase()}`
+                : `Preencha as informações para criar um novo ${config.singular.toLowerCase()}`
               }
             </DialogDescription>
           </DialogHeader>

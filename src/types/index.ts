@@ -9,6 +9,9 @@ export type InstrumentStatus = 'disponivel' | 'em_uso' | 'calibracao' | 'manuten
 // Categoria de instrumento (usado para agrupamento visual)
 export type InstrumentCategory = 'dimensional' | 'massa' | 'pressao' | 'temperatura' | 'torque' | 'eletrico' | 'magnetico' | 'outro';
 
+// Categoria do item (instrumento, balança, amperímetro)
+export type ItemCategory = 'instrumento' | 'balanca' | 'amperimetro';
+
 // Tecnologia do instrumento
 export type InstrumentTechnology = 'analogico' | 'digital';
 
@@ -21,13 +24,14 @@ export interface InstrumentType {
   id: string;
   nome: string;
   categoria: InstrumentCategory;
+  aplicavelPara: ItemCategory | 'todos';
   unidadeMedicao: MeasurementUnit;
   faixaTrabalho: string;
   resolucao?: string;
   erroMaximoAdmissivel?: number;
   periodicidadeCalibracaoMeses?: number;
   requerCalibracao: boolean;
-  minimoQuantidade?: number;  // Quantidade mínima para alerta de estoque
+  minimoQuantidade?: number;
   descricao?: string;
   ativo: boolean;
   dataCriacao: string;
@@ -132,6 +136,7 @@ export interface Instrument {
   id: string;
   tag: string;
   nome: string;
+  categoriaItem: ItemCategory;
   fabricante: string;
   modelo?: string;
   numeroSerie?: string;

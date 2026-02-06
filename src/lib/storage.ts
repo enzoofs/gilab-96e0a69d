@@ -101,7 +101,12 @@ export function hasUsers(): boolean {
 // ============= INSTRUMENTOS =============
 
 export function getInstruments(): Instrument[] {
-  return getFromStorage<Instrument[]>(STORAGE_KEYS.INSTRUMENTOS, []);
+  const instruments = getFromStorage<Instrument[]>(STORAGE_KEYS.INSTRUMENTOS, []);
+  // Migration: ensure all instruments have categoriaItem
+  return instruments.map(i => ({
+    ...i,
+    categoriaItem: i.categoriaItem || 'instrumento',
+  }));
 }
 
 export function saveInstruments(instruments: Instrument[]): void {
@@ -474,7 +479,12 @@ export function getExchangesByLocation(localId: string): Exchange[] {
 // ============= TIPOS DE INSTRUMENTO =============
 
 export function getInstrumentTypes(): InstrumentType[] {
-  return getFromStorage<InstrumentType[]>(STORAGE_KEYS.TIPOS_INSTRUMENTO, []);
+  const types = getFromStorage<InstrumentType[]>(STORAGE_KEYS.TIPOS_INSTRUMENTO, []);
+  // Migration: ensure all types have aplicavelPara
+  return types.map(t => ({
+    ...t,
+    aplicavelPara: t.aplicavelPara || 'todos',
+  }));
 }
 
 export function saveInstrumentTypes(types: InstrumentType[]): void {

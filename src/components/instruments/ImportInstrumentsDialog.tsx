@@ -278,13 +278,14 @@ export default function ImportInstrumentsDialog({ open, onOpenChange, onSuccess 
         id: generateId(),
         tag: item.tag,
         nome: item.nome,
-        tipoInstrumentoId: item.tipoId || '', // Link to matched type or empty
+        categoriaItem: 'instrumento',
+        tipoInstrumentoId: item.tipoId || '',
         categoria,
         status,
         fabricante: item.fabricante || '',
         unidadeMedicao: (item.unidade as MeasurementUnit) || 'outro',
         localAtualId: location?.id,
-        requerCalibracao: !!item.tipoId, // If type matched, assume it has calibration requirements
+        requerCalibracao: !!item.tipoId,
         dataCriacao: now,
         dataAtualizacao: now,
       };
