@@ -657,13 +657,14 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
         id: generateId(),
         tag: item.codigo,
         nome: item.descricao,
-        tipoInstrumentoId: item.tipoId || '', // Link to matched type or empty
+        categoriaItem: 'instrumento',
+        tipoInstrumentoId: item.tipoId || '',
         categoria,
         status,
         fabricante: item.fabricante || '',
         unidadeMedicao: (item.unidade as MeasurementUnit) || 'outro',
         localAtualId: localId,
-        requerCalibracao: !!item.tipoId, // If type matched, assume it has calibration requirements
+        requerCalibracao: !!item.tipoId,
         faixa: item.faixa,
         tecnologia,
         observacoes: item.observacoes,

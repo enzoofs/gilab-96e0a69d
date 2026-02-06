@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { getInstruments, getLocations, getInstrumentTypeById, getLocationById } from '@/lib/storage';
 import { getCalibrationInfo, CALIBRATION_STATUS_CONFIG } from '@/lib/calibration';
-import type { Instrument, Location, InstrumentStatus } from '@/types';
+import type { Instrument, Location, InstrumentStatus, ItemCategory } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -35,6 +35,7 @@ export default function InstrumentsByLocationPage() {
   const [filterLocal, setFilterLocal] = useState<string>('all');
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterTipo, setFilterTipo] = useState<string>('all');
+  const [filterCategoria, setFilterCategoria] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
   
   // Expanded state for collapsibles
@@ -63,11 +64,12 @@ export default function InstrumentsByLocationPage() {
     const filteredInstruments = instrumentsWithCalibration.filter(instrument => {
       const matchStatus = filterStatus === 'all' || instrument.status === filterStatus;
       const matchTipo = filterTipo === 'all' || instrument.tipoInstrumentoId === filterTipo;
+      const matchCategoria = filterCategoria === 'all' || (instrument.categoriaItem || 'instrumento') === filterCategoria;
       const matchSearch = !searchTerm || 
         instrument.tag.toLowerCase().includes(searchTerm.toLowerCase()) ||
         instrument.nome.toLowerCase().includes(searchTerm.toLowerCase());
       
-      return matchStatus && matchTipo && matchSearch;
+      return matchStatus && matchTipo && matchCategoria && matchSearch;
     });
 
     // Filter locations
@@ -103,7 +105,7 @@ export default function InstrumentsByLocationPage() {
     }
 
     return groups.sort((a, b) => a.location.nome.localeCompare(b.location.nome));
-  }, [instruments, locations, filterLocal, filterStatus, filterTipo, searchTerm]);
+  }, [instruments, locations, filterLocal, filterStatus, filterTipo, filterCategoria, searchTerm]);
 
   // Toggle location expansion
   const toggleLocation = (locationId: string) => {
@@ -237,6 +239,20 @@ export default function InstrumentsByLocationPage() {
               </SelectContent>
             </Select>
           </div>
+          <div>
+            <Label className="text-xs text-muted-foreground">Grupo</Label>
+            <Select value={filterCategoria} onValueChange={setFilterCategoria}>
+              <SelectTrigger>
+                <SelectValue placeholder="Todos" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos</SelectItem>
+                <SelectItem value="instrumento">Instrumentos</SelectItem>
+                <SelectItem value="balanca">Balanças</SelectItem>
+                <SelectItem value="amperimetro">Amperímetros</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
           <div className="flex items-end gap-2">
             <Button variant="outline" size="sm" onClick={expandAll}>
               Expandir
@@ -292,7 +308,7 @@ export default function InstrumentsByLocationPage() {
                             {group.location.nome}
                           </CardTitle>
                           <p className="text-sm text-muted-foreground mt-1">
-                            {group.location.tipo === 'maquina' ? 'Máquina' : 'Setor'} • {group.instruments.length} instrumento(s)
+                            {group.location.tipo === 'maquina' ? 'Máquina' : group.location.tipo === 'pessoa' ? 'Pessoa' : 'Setor'} • {group.instruments.length} instrumento(s)
                           </p>
                         </div>
                       </div>

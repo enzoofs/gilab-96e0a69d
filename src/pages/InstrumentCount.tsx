@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react';
 import { getInstrumentTypes, getInstruments } from '@/lib/storage';
-import type { InstrumentType, Instrument, InstrumentCategory } from '@/types';
+import type { InstrumentType, Instrument, InstrumentCategory, ItemCategory } from '@/types';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -45,6 +45,7 @@ export default function InstrumentCountPage() {
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
   const [filterCategoria, setFilterCategoria] = useState<string>('all');
+  const [filterGrupo, setFilterGrupo] = useState<string>('all');
   
   // Sorting
   const [sortField, setSortField] = useState<SortField>('quantidade');
@@ -53,7 +54,11 @@ export default function InstrumentCountPage() {
   // Calcula contagem por tipo
   const countData = useMemo<TypeCountData[]>(() => {
     return types.map(tipo => {
-      const instrumentosDoTipo = instruments.filter(i => i.tipoInstrumentoId === tipo.id);
+      const instrumentosDoTipo = instruments.filter(i => {
+        const matchTipo = i.tipoInstrumentoId === tipo.id;
+        const matchGrupo = filterGrupo === 'all' || (i.categoriaItem || 'instrumento') === filterGrupo;
+        return matchTipo && matchGrupo;
+      });
       
       const porStatus = {
         disponivel: instrumentosDoTipo.filter(i => i.status === 'disponivel').length,
@@ -75,12 +80,16 @@ export default function InstrumentCountPage() {
         alertaBaixo,
       };
     });
-  }, [types, instruments]);
+  }, [types, instruments, filterGrupo]);
 
   // Instrumentos sem tipo
   const semTipo = useMemo(() => {
-    return instruments.filter(i => !i.tipoInstrumentoId || !types.find(t => t.id === i.tipoInstrumentoId));
-  }, [instruments, types]);
+    return instruments.filter(i => {
+      const matchGrupo = filterGrupo === 'all' || (i.categoriaItem || 'instrumento') === filterGrupo;
+      return matchGrupo && (!i.tipoInstrumentoId || !types.find(t => t.id === i.tipoInstrumentoId));
+    });
+  }, [instruments, types, filterGrupo]);
+  
 
   // Filtered and sorted data
   const filteredData = useMemo(() => {
@@ -160,7 +169,7 @@ export default function InstrumentCountPage() {
 
       {/* Filters */}
       <div className="card-industrial p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <Label className="text-xs text-muted-foreground">Buscar tipo</Label>
             <Input
@@ -182,6 +191,20 @@ export default function InstrumentCountPage() {
                     {cat.label}
                   </SelectItem>
                 ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="text-xs text-muted-foreground">Grupo</Label>
+            <Select value={filterGrupo} onValueChange={setFilterGrupo}>
+              <SelectTrigger>
+                <SelectValue placeholder="Todos" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos</SelectItem>
+                <SelectItem value="instrumento">Instrumentos</SelectItem>
+                <SelectItem value="balanca">Balanças</SelectItem>
+                <SelectItem value="amperimetro">Amperímetros</SelectItem>
               </SelectContent>
             </Select>
           </div>

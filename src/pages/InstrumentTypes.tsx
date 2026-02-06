@@ -60,6 +60,7 @@ export default function InstrumentTypesPage() {
   const [formData, setFormData] = useState({
     nome: '',
     categoria: 'dimensional' as InstrumentCategory,
+    aplicavelPara: 'todos' as 'instrumento' | 'balanca' | 'amperimetro' | 'todos',
     unidadeMedicao: 'mm' as MeasurementUnit,
     faixaTrabalho: '',
     resolucao: '',
@@ -92,6 +93,7 @@ export default function InstrumentTypesPage() {
     setFormData({
       nome: '',
       categoria: 'dimensional',
+      aplicavelPara: 'todos',
       unidadeMedicao: 'mm',
       faixaTrabalho: '',
       resolucao: '',
@@ -114,6 +116,7 @@ export default function InstrumentTypesPage() {
     setFormData({
       nome: type.nome,
       categoria: type.categoria,
+      aplicavelPara: type.aplicavelPara || 'todos',
       unidadeMedicao: type.unidadeMedicao,
       faixaTrabalho: type.faixaTrabalho,
       resolucao: type.resolucao || '',
@@ -158,6 +161,7 @@ export default function InstrumentTypesPage() {
       updateInstrumentType(editingType.id, {
         nome: formData.nome.trim(),
         categoria: formData.categoria,
+        aplicavelPara: formData.aplicavelPara,
         unidadeMedicao: formData.unidadeMedicao,
         faixaTrabalho: formData.faixaTrabalho.trim(),
         resolucao: formData.resolucao.trim() || undefined,
@@ -188,6 +192,7 @@ export default function InstrumentTypesPage() {
         id: generateId(),
         nome: formData.nome.trim(),
         categoria: formData.categoria,
+        aplicavelPara: formData.aplicavelPara,
         unidadeMedicao: formData.unidadeMedicao,
         faixaTrabalho: formData.faixaTrabalho.trim(),
         resolucao: formData.resolucao.trim() || undefined,
@@ -281,6 +286,7 @@ export default function InstrumentTypesPage() {
             <TableRow>
               <TableHead>Nome</TableHead>
               <TableHead>Categoria</TableHead>
+              <TableHead>Aplicável para</TableHead>
               <TableHead>Unidade</TableHead>
               <TableHead>Faixa</TableHead>
               <TableHead>Periodicidade</TableHead>
@@ -290,7 +296,7 @@ export default function InstrumentTypesPage() {
           <TableBody>
             {filteredTypes.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
                   <Ruler className="w-8 h-8 mx-auto mb-2 opacity-50" />
                   Nenhum tipo cadastrado
                 </TableCell>
@@ -302,6 +308,11 @@ export default function InstrumentTypesPage() {
                   <TableCell>
                     <Badge variant="outline">
                       {getCategoryLabel(type.categoria)}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className="text-xs">
+                      {{ todos: 'Todos', instrumento: 'Instrumentos', balanca: 'Balanças', amperimetro: 'Amperímetros' }[type.aplicavelPara || 'todos']}
                     </Badge>
                   </TableCell>
                   <TableCell>{type.unidadeMedicao}</TableCell>
@@ -380,6 +391,26 @@ export default function InstrumentTypesPage() {
               </div>
 
               <div>
+                <Label htmlFor="aplicavelPara">Aplicável para</Label>
+                <Select
+                  value={formData.aplicavelPara}
+                  onValueChange={(value: 'instrumento' | 'balanca' | 'amperimetro' | 'todos') => setFormData(prev => ({ ...prev, aplicavelPara: value }))}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="todos">Todos</SelectItem>
+                    <SelectItem value="instrumento">Instrumentos</SelectItem>
+                    <SelectItem value="balanca">Balanças</SelectItem>
+                    <SelectItem value="amperimetro">Amperímetros</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
                 <Label htmlFor="unidadeMedicao">Unidade *</Label>
                 <Select
                   value={formData.unidadeMedicao}
@@ -397,16 +428,15 @@ export default function InstrumentTypesPage() {
                   </SelectContent>
                 </Select>
               </div>
-            </div>
-
-            <div>
-              <Label htmlFor="faixaTrabalho">Faixa de Trabalho *</Label>
-              <Input
-                id="faixaTrabalho"
-                value={formData.faixaTrabalho}
-                onChange={(e) => setFormData(prev => ({ ...prev, faixaTrabalho: e.target.value }))}
-                placeholder="Ex: 0-150 mm"
-              />
+              <div>
+                <Label htmlFor="faixaTrabalho">Faixa de Trabalho *</Label>
+                <Input
+                  id="faixaTrabalho"
+                  value={formData.faixaTrabalho}
+                  onChange={(e) => setFormData(prev => ({ ...prev, faixaTrabalho: e.target.value }))}
+                  placeholder="Ex: 0-150 mm"
+                />
+              </div>
             </div>
 
             <div>

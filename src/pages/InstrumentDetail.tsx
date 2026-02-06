@@ -59,13 +59,17 @@ export default function InstrumentDetailPage() {
         <div className="text-center text-muted-foreground">
           <Package className="w-12 h-12 mx-auto mb-4 opacity-50" />
           <p>Instrumento não encontrado</p>
-          <Button variant="link" onClick={() => navigate('/instrumentos')}>
+          <Button variant="link" onClick={() => navigate(-1)}>
             Voltar para lista
           </Button>
         </div>
       </div>
     );
   }
+
+  const categoryRoute = instrument.categoriaItem === 'balanca' ? '/balancas' 
+    : instrument.categoriaItem === 'amperimetro' ? '/amperimetros' 
+    : '/instrumentos';
 
   const locationName = instrument.localAtualId 
     ? getLocationById(instrument.localAtualId)?.nome || '-'
@@ -90,7 +94,7 @@ export default function InstrumentDetailPage() {
     <div className="space-y-6">
       {/* Header */}
       <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={() => navigate('/instrumentos')}>
+        <Button variant="ghost" size="icon" onClick={() => navigate(categoryRoute)}>
           <ArrowLeft className="w-5 h-5" />
         </Button>
         <div className="flex-1">
