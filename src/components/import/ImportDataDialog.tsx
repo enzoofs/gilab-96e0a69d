@@ -28,10 +28,13 @@ import { getStatusBadgeProps } from '@/lib/instrumentStatus';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 
+import type { ItemCategory } from '@/types';
+
 interface ImportDataDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess: () => void;
+  importCategory?: ItemCategory;
 }
 
 interface ParsedLocation {
@@ -252,7 +255,13 @@ function normalizeLocationType(value: string): LocationType | null {
   return typeMap[normalized] || null;
 }
 
-export default function ImportDataDialog({ open, onOpenChange, onSuccess }: ImportDataDialogProps) {
+const CATEGORY_LABELS: Record<ItemCategory, string> = {
+  instrumento: 'Instrumento',
+  balanca: 'Balança',
+  amperimetro: 'Amperímetro',
+};
+
+export default function ImportDataDialog({ open, onOpenChange, onSuccess, importCategory = 'instrumento' }: ImportDataDialogProps) {
   const { user } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -370,7 +379,7 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
     }
     
     const existingLocations = getLocations();
-    const instrumentTypes = getInstrumentTypes().filter(t => t.ativo);
+    const instrumentTypes = getInstrumentTypes().filter(t => t.ativo && (t.aplicavelPara === importCategory || t.aplicavelPara === 'todos' || !t.aplicavelPara));
     const typeIndex = createTypeIndex(instrumentTypes);
     const parsed: ParsedInstrument[] = [];
     const seenCodes = new Set<string>();
@@ -657,7 +666,7 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
         id: generateId(),
         tag: item.codigo,
         nome: item.descricao,
-        categoriaItem: 'instrumento',
+        categoriaItem: importCategory,
         tipoInstrumentoId: item.tipoId || '',
         categoria,
         status,
@@ -849,7 +858,7 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
                     <div className="flex items-start gap-2">
                       <MapPin className="w-4 h-4 mt-0.5 text-muted-foreground" />
                       <div>
-                        <strong>Aba "Locais":</strong> nome, tipo (maquina/setor), descricao, ativo
+                        <strong>Aba "Locais":</strong> nome, tipo (maquina/setor/pessoa), descricao, ativo
                       </div>
                     </div>
                     <div className="flex items-start gap-2">
@@ -969,6 +978,7 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
                             <TableHead className="w-[50px]">Linha</TableHead>
                             <TableHead>Código</TableHead>
                             <TableHead>Descrição</TableHead>
+                            <TableHead>Categoria</TableHead>
                             <TableHead>Status Instr.</TableHead>
                             <TableHead>Tipo</TableHead>
                             <TableHead>Local</TableHead>
@@ -992,6 +1002,11 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess }: Impo
                                 </TableCell>
                                 <TableCell className="font-mono font-medium">{item.codigo}</TableCell>
                                 <TableCell className="max-w-[150px] truncate">{item.descricao}</TableCell>
+                                <TableCell>
+                                  <Badge variant="outline" className="text-[10px] w-fit">
+                                    {CATEGORY_LABELS[importCategory]}
+                                  </Badge>
+                                </TableCell>
                                 <TableCell>
                                   <div className="flex flex-col gap-0.5">
                                     <Badge variant="outline" className={`text-[10px] w-fit ${statusBadge.className}`}>
