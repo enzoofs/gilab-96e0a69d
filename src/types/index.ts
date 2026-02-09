@@ -104,7 +104,9 @@ export type LogAction =
   | 'local_editado'
   | 'local_desativado'
   | 'troca_instrumento'
-  | 'troca_registrada';
+  | 'troca_registrada'
+  | 'instrumento_ocultado'
+  | 'instrumento_reexibido';
 
 // ============= INTERFACES =============
 
@@ -162,6 +164,10 @@ export interface Instrument {
   manualBase64?: string;
   observacoes?: string;
   status: InstrumentStatus;
+  oculto?: boolean;
+  dataOcultacao?: string;
+  ocultadoPorUsuarioId?: string;
+  ocultadoPorUsuarioNome?: string;
   dataCriacao: string;
   dataAtualizacao: string;
 }

@@ -14,7 +14,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
-import { Plus, Pencil, Package, Eye, ArrowLeftRight, Upload } from 'lucide-react';
+import { Plus, Pencil, Package, Eye, ArrowLeftRight, Upload, EyeOff, RotateCcw } from 'lucide-react';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { Switch } from '@/components/ui/switch';
 import ExchangeDialog from '@/components/exchanges/ExchangeDialog';
 import ImportDataDialog from '@/components/import/ImportDataDialog';
 import RegisterMaintenanceDialog from '@/components/maintenance/RegisterMaintenanceDialog';
@@ -74,8 +76,10 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
   const navigate = useNavigate();
   const config = CATEGORY_CONFIG[categoriaItem];
   const allInstruments = getInstruments();
+  const [showHidden, setShowHidden] = useState(false);
+  const [hideConfirmInstrument, setHideConfirmInstrument] = useState<Instrument | null>(null);
   const [instruments, setInstruments] = useState<Instrument[]>(
-    allInstruments.filter(i => (i.categoriaItem || 'instrumento') === categoriaItem)
+    allInstruments.filter(i => (i.categoriaItem || 'instrumento') === categoriaItem && !i.oculto)
   );
   const [locations] = useState<Location[]>(getLocations().filter(l => l.ativo));
   const [instrumentTypes] = useState<InstrumentType[]>(getInstrumentTypes().filter(t => t.ativo && (t.aplicavelPara === categoriaItem || t.aplicavelPara === 'todos' || !t.aplicavelPara)));
@@ -147,7 +151,44 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
   }, [instrumentsWithCalibration, filterLocal, filterStatus, filterTipo, filterFaixa, filterCalibracao, searchTerm]);
 
   const refreshInstruments = () => {
-    setInstruments(getInstruments().filter(i => (i.categoriaItem || 'instrumento') === categoriaItem));
+    const all = getInstruments().filter(i => (i.categoriaItem || 'instrumento') === categoriaItem);
+    setInstruments(showHidden ? all : all.filter(i => !i.oculto));
+  };
+
+  // Handle hide instrument
+  const handleHideInstrument = (instrument: Instrument) => {
+    updateInstrument(instrument.id, {
+      oculto: true,
+      dataOcultacao: new Date().toISOString(),
+      ocultadoPorUsuarioId: user?.id,
+      ocultadoPorUsuarioNome: user?.nome,
+    });
+    addLog('instrumento_ocultado', `Instrumento "${instrument.tag}" ocultado`, user?.nome || '', user?.id || '', instrument.id);
+    markBackupOutdated();
+    toast.success(`${config.singular} "${instrument.tag}" ocultado`);
+    setHideConfirmInstrument(null);
+    refreshInstruments();
+  };
+
+  // Handle unhide instrument
+  const handleUnhideInstrument = (instrument: Instrument) => {
+    updateInstrument(instrument.id, {
+      oculto: false,
+      dataOcultacao: undefined,
+      ocultadoPorUsuarioId: undefined,
+      ocultadoPorUsuarioNome: undefined,
+    });
+    addLog('instrumento_reexibido', `Instrumento "${instrument.tag}" reexibido`, user?.nome || '', user?.id || '', instrument.id);
+    markBackupOutdated();
+    toast.success(`${config.singular} "${instrument.tag}" reexibido`);
+    refreshInstruments();
+  };
+
+  // Toggle show hidden
+  const toggleShowHidden = (checked: boolean) => {
+    setShowHidden(checked);
+    const all = getInstruments().filter(i => (i.categoriaItem || 'instrumento') === categoriaItem);
+    setInstruments(checked ? all : all.filter(i => !i.oculto));
   };
 
   const openCreateDialog = () => {
@@ -413,6 +454,15 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
               </Button>
             </>
           )}
+          {canEdit && (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Switch checked={showHidden} onCheckedChange={toggleShowHidden} />
+              <span className="flex items-center gap-1">
+                <EyeOff className="w-3 h-3" />
+                Ocultos
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -540,32 +590,37 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
               filteredInstruments.map((instrument) => {
                 const calConfig = CALIBRATION_STATUS_CONFIG[instrument.calibrationInfo.status];
                 return (
-                  <TableRow key={instrument.id}>
-                    <TableCell className="font-mono font-medium">{instrument.tag}</TableCell>
-                    <TableCell>{instrument.nome}</TableCell>
-                    <TableCell>{getTypeName(instrument.tipoInstrumentoId)}</TableCell>
-                    <TableCell className="text-muted-foreground">{instrument.faixa || '-'}</TableCell>
-                    <TableCell>{getLocationName(instrument.localAtualId)}</TableCell>
-                    <TableCell>{getStatusBadge(instrument.status)}</TableCell>
-                    <TableCell className="text-sm">
+                  <TableRow key={instrument.id} className={instrument.oculto ? 'opacity-50' : ''}>
+                    <TableCell className="font-mono font-medium whitespace-nowrap">
+                      {instrument.tag}
+                      {instrument.oculto && (
+                        <Badge variant="outline" className="ml-2 text-[10px] bg-muted">Oculto</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">{instrument.nome}</TableCell>
+                    <TableCell className="whitespace-nowrap">{getTypeName(instrument.tipoInstrumentoId)}</TableCell>
+                    <TableCell className="text-muted-foreground whitespace-nowrap">{instrument.faixa || '-'}</TableCell>
+                    <TableCell className="whitespace-nowrap">{getLocationName(instrument.localAtualId)}</TableCell>
+                    <TableCell className="whitespace-nowrap">{getStatusBadge(instrument.status)}</TableCell>
+                    <TableCell className="text-sm whitespace-nowrap">
                       {instrument.calibrationInfo.ultimaCalibracao 
                         ? format(parseISO(instrument.calibrationInfo.ultimaCalibracao), 'dd/MM/yyyy', { locale: ptBR })
                         : '-'
                       }
                     </TableCell>
-                    <TableCell className="text-sm">
+                    <TableCell className="text-sm whitespace-nowrap">
                       {instrument.calibrationInfo.dataVencimento 
                         ? format(parseISO(instrument.calibrationInfo.dataVencimento), 'dd/MM/yyyy', { locale: ptBR })
                         : '-'
                       }
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="whitespace-nowrap">
                       <Badge className={calConfig.className}>
                         {calConfig.icon} {calConfig.label}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-2">
+                    <TableCell className="text-right whitespace-nowrap">
+                      <div className="flex justify-end gap-1">
                         <Button
                           variant="ghost"
                           size="sm"
@@ -574,13 +629,34 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
                           <Eye className="w-4 h-4" />
                         </Button>
                         {canEdit && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => openEditDialog(instrument)}
-                          >
-                            <Pencil className="w-4 h-4" />
-                          </Button>
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => openEditDialog(instrument)}
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </Button>
+                            {instrument.oculto ? (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleUnhideInstrument(instrument)}
+                                title="Reexibir"
+                              >
+                                <RotateCcw className="w-4 h-4" />
+                              </Button>
+                            ) : (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setHideConfirmInstrument(instrument)}
+                                title="Ocultar"
+                              >
+                                <EyeOff className="w-4 h-4" />
+                              </Button>
+                            )}
+                          </>
                         )}
                       </div>
                     </TableCell>
@@ -801,6 +877,24 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
         onSuccess={handleMaintenanceSuccess}
         onCancel={handleMaintenanceCancel}
       />
+
+      {/* Hide Confirm Dialog */}
+      <AlertDialog open={!!hideConfirmInstrument} onOpenChange={(open) => !open && setHideConfirmInstrument(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Ocultar {config.singular}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              O {config.singular.toLowerCase()} <strong>{hideConfirmInstrument?.tag}</strong> não aparecerá na lista até ser reexibido. Ele não será apagado.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => hideConfirmInstrument && handleHideInstrument(hideConfirmInstrument)}>
+              Ocultar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
