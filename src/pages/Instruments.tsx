@@ -788,6 +788,7 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
         open={isImportDialogOpen}
         onOpenChange={setIsImportDialogOpen}
         onSuccess={refreshInstruments}
+        importCategory={categoriaItem}
       />
 
       {/* Register Maintenance Dialog */}
