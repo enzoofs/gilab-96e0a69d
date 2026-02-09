@@ -128,31 +128,6 @@ export default function Dashboard() {
           </CardContent>
         </Card>
 
-        {(stats.calibracoesVencidas > 0 || stats.calibracoesProximas > 0) && (
-          <Card className="card-industrial border-l-4 border-l-warning">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4 text-warning" />
-                Alertas de Calibração
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2">
-              {stats.calibracoesVencidas > 0 && (
-                <p className="text-sm text-destructive font-medium">
-                  ⚠️ {stats.calibracoesVencidas} instrumento(s) com calibração vencida
-                </p>
-              )}
-              {stats.calibracoesProximas > 0 && (
-                <p className="text-sm text-warning">
-                  🔔 {stats.calibracoesProximas} instrumento(s) vencem em 30 dias
-                </p>
-              )}
-              <Button variant="outline" size="sm" className="mt-2" onClick={() => navigate('/calibracoes')}>
-                Ver Detalhes <ArrowRight className="ml-2 h-3 w-3" />
-              </Button>
-            </CardContent>
-          </Card>
-        )}
       </div>
 
       {/* Last Exchanges */}
