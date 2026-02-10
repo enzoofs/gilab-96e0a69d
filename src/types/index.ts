@@ -9,8 +9,8 @@ export type InstrumentStatus = 'disponivel' | 'em_uso' | 'calibracao' | 'manuten
 // Categoria de instrumento (usado para agrupamento visual)
 export type InstrumentCategory = 'dimensional' | 'massa' | 'pressao' | 'temperatura' | 'torque' | 'eletrico' | 'magnetico' | 'outro';
 
-// Categoria do item (instrumento, balança, amperímetro)
-export type ItemCategory = 'instrumento' | 'balanca' | 'amperimetro';
+// Categoria do item (instrumento, balança, amperímetro, máquina)
+export type ItemCategory = 'instrumento' | 'balanca' | 'amperimetro' | 'maquina';
 
 // Tecnologia do instrumento
 export type InstrumentTechnology = 'analogico' | 'digital';

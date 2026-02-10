@@ -205,6 +205,7 @@ export default function InstrumentCountPage() {
                 <SelectItem value="instrumento">Instrumentos</SelectItem>
                 <SelectItem value="balanca">Balanças</SelectItem>
                 <SelectItem value="amperimetro">Amperímetros</SelectItem>
+                <SelectItem value="maquina">Máquinas</SelectItem>
               </SelectContent>
             </Select>
           </div>

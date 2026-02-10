@@ -17,6 +17,7 @@ import ProfilePage from "@/pages/Profile";
 import InstrumentsPage from "@/pages/Instruments";
 import BalancasPage from "@/pages/Balancas";
 import AmperimetrosPage from "@/pages/Amperimetros";
+import AfericoesMaquinasPage from "@/pages/AfericoesMaquinas";
 import InstrumentDetailPage from "@/pages/InstrumentDetail";
 import LocationsPage from "@/pages/Locations";
 import ExchangesPage from "@/pages/Exchanges";
@@ -135,6 +136,9 @@ function AppRoutes() {
       {/* Amperímetros */}
       <Route path="/amperimetros" element={<ProtectedRoute><AmperimetrosPage /></ProtectedRoute>} />
       <Route path="/amperimetros/:id" element={<ProtectedRoute><InstrumentDetailPage /></ProtectedRoute>} />
+      {/* Aferições de Máquinas */}
+      <Route path="/afericoes-maquinas" element={<ProtectedRoute><AfericoesMaquinasPage /></ProtectedRoute>} />
+      <Route path="/afericoes-maquinas/:id" element={<ProtectedRoute><InstrumentDetailPage /></ProtectedRoute>} />
       {/* Locais - operator only */}
       <Route path="/locais" element={<ProtectedRoute operatorOnly><LocationsPage /></ProtectedRoute>} />
       {/* Tipos de Instrumento - operator only */}
