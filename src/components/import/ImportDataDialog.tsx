@@ -19,7 +19,8 @@ import {
   downloadBackup,
   addCalibration,
   getInstruments,
-  getInstrumentTypes
+  getInstrumentTypes,
+  updateInstrument
 } from '@/lib/storage';
 import { markBackupOutdated } from '@/lib/backupStatus';
 import { calculateConformity } from '@/lib/calibration';
@@ -433,7 +434,9 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess, import
       const isDuplicateInSheet = seenCodes.has(codigo.toLowerCase());
       seenCodes.add(codigo.toLowerCase());
       
-      const existsInSystem = !!getInstrumentByTag(codigo);
+      const existingInstrument = getInstrumentByTag(codigo);
+      const existsInSystem = !!existingInstrument;
+      const isDeletedInSystem = existingInstrument?.deletado === true;
       
       // Check if local exists in system OR in the new locations being imported
       const localExistsInSystem = existingLocations.some(l => l.nome.toLowerCase() === local.toLowerCase());
@@ -452,9 +455,12 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess, import
       } else if (isDuplicateInSheet) {
         valid = false;
         errorMsg = 'Código duplicado na planilha';
-      } else if (existsInSystem) {
+      } else if (existsInSystem && !isDeletedInSystem) {
         valid = false;
         errorMsg = 'Código já existe no sistema';
+      } else if (existsInSystem && isDeletedInSystem) {
+        // Will be restored during import
+        errorMsg = '';
       } else if (!localExists && local) {
         valid = false;
         errorMsg = `Local "${local}" não encontrado`;
@@ -617,6 +623,7 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess, import
     const instrumentsToSave: Instrument[] = [];
     let linkedTypesCount = 0;
     let failedTypesCount = 0;
+    let restoredCount = 0;
     
     for (const item of validInstruments) {
       // Find location ID
@@ -663,6 +670,32 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess, import
         failedTypesCount++;
       }
       
+      // Check if this is a deleted instrument being re-imported (restore it)
+      const existingDeleted = getInstrumentByTag(item.codigo);
+      if (existingDeleted && existingDeleted.deletado) {
+        updateInstrument(existingDeleted.id, {
+          nome: item.descricao,
+          categoriaItem: importCategory,
+          tipoInstrumentoId: item.tipoId || existingDeleted.tipoInstrumentoId,
+          categoria,
+          status,
+          fabricante: item.fabricante || existingDeleted.fabricante,
+          unidadeMedicao: (item.unidade as MeasurementUnit) || existingDeleted.unidadeMedicao,
+          localAtualId: localId || existingDeleted.localAtualId,
+          faixa: item.faixa || existingDeleted.faixa,
+          tecnologia: tecnologia || existingDeleted.tecnologia,
+          observacoes: item.observacoes || existingDeleted.observacoes,
+          deletado: false,
+          dataDelecao: undefined,
+          deletadoPorUsuarioId: undefined,
+          deletadoPorUsuarioNome: undefined,
+          motivoDelecao: undefined,
+        });
+        addLog('instrumento_restaurado', `Instrumento "${item.codigo}" restaurado via importação`, user.nome, user.id, existingDeleted.id);
+        restoredCount++;
+        continue;
+      }
+      
       const instrument: Instrument = {
         id: generateId(),
         tag: item.codigo,
@@ -691,7 +724,7 @@ export default function ImportDataDialog({ open, onOpenChange, onSuccess, import
     // Log import summary
     addLog(
       'instrumentos_importados',
-      `Importou ${saveResult.saved} instrumento(s) via planilha (${linkedTypesCount} com tipo vinculado, ${failedTypesCount} sem tipo)`,
+      `Importou ${saveResult.saved} instrumento(s) via planilha (${linkedTypesCount} com tipo vinculado, ${failedTypesCount} sem tipo${restoredCount > 0 ? `, ${restoredCount} restaurado(s)` : ''})`,
       user.nome,
       user.id
     );

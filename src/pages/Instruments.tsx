@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { getInstruments, getLocations, getInstrumentTypes, addInstrument, updateInstrument, generateId, addLog, getLocationById, getInstrumentTypeById, getOpenMaintenanceByInstrument } from '@/lib/storage';
+import { getInstruments, getLocations, getInstrumentTypes, addInstrument, updateInstrument, deleteInstrument, generateId, addLog, getLocationById, getInstrumentTypeById, getOpenMaintenanceByInstrument, getCalibrationsByInstrument, getMovementsByInstrument, getMaintenanceRecordsByInstrument, getExchangesByInstrument } from '@/lib/storage';
 import { markBackupOutdated } from '@/lib/backupStatus';
 import { getCalibrationInfo, CALIBRATION_STATUS_CONFIG } from '@/lib/calibration';
 import type { Instrument, InstrumentType, InstrumentCategory, InstrumentStatus, Location, MeasurementUnit, InstrumentTechnology } from '@/types';
@@ -13,8 +13,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
-import { Plus, Pencil, Package, Eye, ArrowLeftRight, Upload, EyeOff, RotateCcw } from 'lucide-react';
+import { Plus, Pencil, Package, Eye, ArrowLeftRight, Upload, EyeOff, RotateCcw, Trash2 } from 'lucide-react';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Switch } from '@/components/ui/switch';
 import ExchangeDialog from '@/components/exchanges/ExchangeDialog';
@@ -78,9 +79,15 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
   const config = CATEGORY_CONFIG[categoriaItem];
   const allInstruments = getInstruments();
   const [showHidden, setShowHidden] = useState(false);
+  const [showDeleted, setShowDeleted] = useState(false);
   const [hideConfirmInstrument, setHideConfirmInstrument] = useState<Instrument | null>(null);
+  const [deleteConfirmInstrument, setDeleteConfirmInstrument] = useState<Instrument | null>(null);
+  const [deleteMotivo, setDeleteMotivo] = useState('');
+  const [permanentDeleteInstrument, setPermanentDeleteInstrument] = useState<Instrument | null>(null);
+  const [permanentDeleteConfirmTag, setPermanentDeleteConfirmTag] = useState('');
+  const [permanentDeleteConfirmCheck, setPermanentDeleteConfirmCheck] = useState(false);
   const [instruments, setInstruments] = useState<Instrument[]>(
-    allInstruments.filter(i => (i.categoriaItem || 'instrumento') === categoriaItem && !i.oculto)
+    allInstruments.filter(i => (i.categoriaItem || 'instrumento') === categoriaItem && !i.oculto && !i.deletado)
   );
   const [locations] = useState<Location[]>(getLocations().filter(l => l.ativo));
   const [instrumentTypes] = useState<InstrumentType[]>(getInstrumentTypes().filter(t => t.ativo && (t.aplicavelPara === categoriaItem || t.aplicavelPara === 'todos' || !t.aplicavelPara)));
@@ -153,7 +160,10 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
 
   const refreshInstruments = () => {
     const all = getInstruments().filter(i => (i.categoriaItem || 'instrumento') === categoriaItem);
-    setInstruments(showHidden ? all : all.filter(i => !i.oculto));
+    let filtered = all;
+    if (!showHidden) filtered = filtered.filter(i => !i.oculto);
+    if (!showDeleted) filtered = filtered.filter(i => !i.deletado);
+    setInstruments(filtered);
   };
 
   // Handle hide instrument
@@ -185,11 +195,80 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
     refreshInstruments();
   };
 
+  // Handle soft delete
+  const handleSoftDelete = (instrument: Instrument) => {
+    updateInstrument(instrument.id, {
+      deletado: true,
+      dataDelecao: new Date().toISOString(),
+      deletadoPorUsuarioId: user?.id,
+      deletadoPorUsuarioNome: user?.nome,
+      motivoDelecao: deleteMotivo.trim() || undefined,
+    });
+    addLog('instrumento_deletado', `Instrumento "${instrument.tag}" excluído${deleteMotivo.trim() ? ` - Motivo: ${deleteMotivo.trim()}` : ''}`, user?.nome || '', user?.id || '', instrument.id);
+    markBackupOutdated();
+    toast.success(`${config.singular} "${instrument.tag}" excluído`);
+    setDeleteConfirmInstrument(null);
+    setDeleteMotivo('');
+    refreshInstruments();
+  };
+
+  // Handle restore deleted instrument
+  const handleRestoreInstrument = (instrument: Instrument) => {
+    updateInstrument(instrument.id, {
+      deletado: false,
+      dataDelecao: undefined,
+      deletadoPorUsuarioId: undefined,
+      deletadoPorUsuarioNome: undefined,
+      motivoDelecao: undefined,
+    });
+    addLog('instrumento_restaurado', `Instrumento "${instrument.tag}" restaurado`, user?.nome || '', user?.id || '', instrument.id);
+    markBackupOutdated();
+    toast.success(`${config.singular} "${instrument.tag}" restaurado`);
+    refreshInstruments();
+  };
+
+  // Handle permanent delete (admin only)
+  const handlePermanentDelete = (instrument: Instrument) => {
+    // Check for related records
+    const calibrations = getCalibrationsByInstrument(instrument.id);
+    const movements = getMovementsByInstrument(instrument.id);
+    const maintenances = getMaintenanceRecordsByInstrument(instrument.id);
+    const exchanges = getExchangesByInstrument(instrument.id);
+    
+    if (calibrations.length > 0 || movements.length > 0 || maintenances.length > 0 || exchanges.length > 0) {
+      toast.error('Não é possível excluir permanentemente: existem registros vinculados (calibrações, movimentações, manutenções ou trocas)');
+      setPermanentDeleteInstrument(null);
+      return;
+    }
+
+    deleteInstrument(instrument.id);
+    addLog('instrumento_excluido_permanente', `Instrumento "${instrument.tag}" excluído permanentemente`, user?.nome || '', user?.id || '', instrument.id);
+    markBackupOutdated();
+    toast.success(`${config.singular} "${instrument.tag}" excluído permanentemente`);
+    setPermanentDeleteInstrument(null);
+    setPermanentDeleteConfirmTag('');
+    setPermanentDeleteConfirmCheck(false);
+    refreshInstruments();
+  };
+
   // Toggle show hidden
   const toggleShowHidden = (checked: boolean) => {
     setShowHidden(checked);
     const all = getInstruments().filter(i => (i.categoriaItem || 'instrumento') === categoriaItem);
-    setInstruments(checked ? all : all.filter(i => !i.oculto));
+    let filtered = all;
+    if (!checked) filtered = filtered.filter(i => !i.oculto);
+    if (!showDeleted) filtered = filtered.filter(i => !i.deletado);
+    setInstruments(filtered);
+  };
+
+  // Toggle show deleted
+  const toggleShowDeleted = (checked: boolean) => {
+    setShowDeleted(checked);
+    const all = getInstruments().filter(i => (i.categoriaItem || 'instrumento') === categoriaItem);
+    let filtered = all;
+    if (!showHidden) filtered = filtered.filter(i => !i.oculto);
+    if (!checked) filtered = filtered.filter(i => !i.deletado);
+    setInstruments(filtered);
   };
 
   const openCreateDialog = () => {
@@ -456,12 +535,21 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
             </>
           )}
           {canEdit && (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Switch checked={showHidden} onCheckedChange={toggleShowHidden} />
-              <span className="flex items-center gap-1">
-                <EyeOff className="w-3 h-3" />
-                Ocultos
-              </span>
+            <div className="flex items-center gap-4 text-sm text-muted-foreground">
+              <div className="flex items-center gap-2">
+                <Switch checked={showHidden} onCheckedChange={toggleShowHidden} />
+                <span className="flex items-center gap-1">
+                  <EyeOff className="w-3 h-3" />
+                  Ocultos
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Switch checked={showDeleted} onCheckedChange={toggleShowDeleted} />
+                <span className="flex items-center gap-1">
+                  <Trash2 className="w-3 h-3" />
+                  Excluídos
+                </span>
+              </div>
             </div>
           )}
         </div>
@@ -591,10 +679,13 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
               filteredInstruments.map((instrument) => {
                 const calConfig = CALIBRATION_STATUS_CONFIG[instrument.calibrationInfo.status];
                 return (
-                  <TableRow key={instrument.id} className={instrument.oculto ? 'opacity-50' : ''}>
+                  <TableRow key={instrument.id} className={`${instrument.oculto ? 'opacity-50' : ''} ${instrument.deletado ? 'opacity-40 bg-destructive/5' : ''}`}>
                     <TableCell className="font-mono font-medium whitespace-nowrap">
                       {instrument.tag}
-                      {instrument.oculto && (
+                      {instrument.deletado && (
+                        <Badge variant="destructive" className="ml-2 text-[10px]">Excluído</Badge>
+                      )}
+                      {instrument.oculto && !instrument.deletado && (
                         <Badge variant="outline" className="ml-2 text-[10px] bg-muted">Oculto</Badge>
                       )}
                     </TableCell>
@@ -629,7 +720,7 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
                         >
                           <Eye className="w-4 h-4" />
                         </Button>
-                        {canEdit && (
+                        {canEdit && !instrument.deletado && (
                           <>
                             <Button
                               variant="ghost"
@@ -655,6 +746,42 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
                                 title="Ocultar"
                               >
                                 <EyeOff className="w-4 h-4" />
+                              </Button>
+                            )}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setDeleteConfirmInstrument(instrument)}
+                              title="Excluir"
+                              className="text-destructive hover:text-destructive"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          </>
+                        )}
+                        {canEdit && instrument.deletado && (
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleRestoreInstrument(instrument)}
+                              title="Restaurar"
+                            >
+                              <RotateCcw className="w-4 h-4" />
+                            </Button>
+                            {user?.perfil === 'admin' && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => {
+                                  setPermanentDeleteInstrument(instrument);
+                                  setPermanentDeleteConfirmTag('');
+                                  setPermanentDeleteConfirmCheck(false);
+                                }}
+                                title="Excluir permanentemente"
+                                className="text-destructive hover:text-destructive"
+                              >
+                                <Trash2 className="w-4 h-4" />
                               </Button>
                             )}
                           </>
@@ -896,6 +1023,91 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Soft Delete Confirm Dialog */}
+      <AlertDialog open={!!deleteConfirmInstrument} onOpenChange={(open) => { if (!open) { setDeleteConfirmInstrument(null); setDeleteMotivo(''); } }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir {config.singular}?</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3">
+                <p>
+                  Excluir <strong>{deleteConfirmInstrument?.tag} - {deleteConfirmInstrument?.nome}</strong>?
+                </p>
+                <ul className="text-sm list-disc pl-4 space-y-1">
+                  <li>Ele não aparecerá mais nas listas</li>
+                  <li>O histórico (trocas/calibrações/manutenções) será preservado para auditoria</li>
+                  <li>Poderá ser restaurado posteriormente</li>
+                </ul>
+                <div className="pt-2">
+                  <Label className="text-xs text-muted-foreground">Motivo da exclusão (opcional)</Label>
+                  <Textarea
+                    value={deleteMotivo}
+                    onChange={(e) => setDeleteMotivo(e.target.value)}
+                    placeholder="Ex: Código digitado errado, instrumento descartado..."
+                    rows={2}
+                    className="mt-1"
+                  />
+                </div>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => deleteConfirmInstrument && handleSoftDelete(deleteConfirmInstrument)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Excluir
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Permanent Delete Dialog (Admin Only) */}
+      <Dialog open={!!permanentDeleteInstrument} onOpenChange={(open) => { if (!open) { setPermanentDeleteInstrument(null); setPermanentDeleteConfirmTag(''); setPermanentDeleteConfirmCheck(false); } }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-destructive">Excluir Permanentemente</DialogTitle>
+            <DialogDescription>
+              Esta ação <strong>não pode ser desfeita</strong>. O instrumento será removido completamente do sistema.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label className="text-sm">Digite o código <strong className="font-mono">{permanentDeleteInstrument?.tag}</strong> para confirmar:</Label>
+              <Input
+                value={permanentDeleteConfirmTag}
+                onChange={(e) => setPermanentDeleteConfirmTag(e.target.value)}
+                placeholder={permanentDeleteInstrument?.tag}
+                className="font-mono mt-1"
+              />
+            </div>
+            <div className="flex items-start gap-2">
+              <Checkbox
+                id="permanent-delete-check"
+                checked={permanentDeleteConfirmCheck}
+                onCheckedChange={(checked) => setPermanentDeleteConfirmCheck(checked === true)}
+              />
+              <Label htmlFor="permanent-delete-check" className="text-sm leading-snug">
+                Eu entendo que esta ação não pode ser desfeita
+              </Label>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPermanentDeleteInstrument(null)}>
+              Cancelar
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={permanentDeleteConfirmTag !== permanentDeleteInstrument?.tag || !permanentDeleteConfirmCheck}
+              onClick={() => permanentDeleteInstrument && handlePermanentDelete(permanentDeleteInstrument)}
+            >
+              Excluir Permanentemente
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

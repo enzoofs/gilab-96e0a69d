@@ -68,7 +68,8 @@ export default function InstrumentDetailPage() {
   }
 
   const categoryRoute = instrument.categoriaItem === 'balanca' ? '/balancas' 
-    : instrument.categoriaItem === 'amperimetro' ? '/amperimetros' 
+    : instrument.categoriaItem === 'amperimetro' ? '/amperimetros'
+    : instrument.categoriaItem === 'maquina' ? '/afericoes-maquinas'
     : '/instrumentos';
 
   const locationName = instrument.localAtualId 
@@ -76,6 +77,7 @@ export default function InstrumentDetailPage() {
     : '-';
 
   const statusConfig = STATUS_CONFIG[instrument.status];
+  const isDeleted = instrument.deletado === true;
 
   const formatDate = (dateString: string) => {
     return format(new Date(dateString), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR });
@@ -92,6 +94,16 @@ export default function InstrumentDetailPage() {
 
   return (
     <div className="space-y-6">
+      {/* Deleted Banner */}
+      {isDeleted && (
+        <div className="bg-destructive/10 border border-destructive/30 rounded-lg p-4 flex items-center gap-3">
+          <Badge variant="destructive" className="text-sm">EXCLUÍDO</Badge>
+          <span className="text-sm text-destructive">
+            Este instrumento foi excluído{instrument.motivoDelecao ? `: ${instrument.motivoDelecao}` : ''}. Edições estão bloqueadas.
+          </span>
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex items-center gap-4">
         <Button variant="ghost" size="icon" onClick={() => navigate(categoryRoute)}>
@@ -103,10 +115,11 @@ export default function InstrumentDetailPage() {
             <Badge className={statusConfig.className}>
               {statusConfig.label}
             </Badge>
+            {isDeleted && <Badge variant="destructive">Excluído</Badge>}
           </div>
           <p className="text-muted-foreground">{instrument.nome}</p>
         </div>
-        {canEdit && (
+        {canEdit && !isDeleted && (
           <Button onClick={() => setIsExchangeDialogOpen(true)}>
             <ArrowLeftRight className="w-4 h-4 mr-2" />
             Efetuar Troca
