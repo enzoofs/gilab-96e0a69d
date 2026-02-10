@@ -4,7 +4,7 @@ import { useBackup } from '@/contexts/BackupContext';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { Gauge, Package, Calendar, ArrowLeftRight, Wrench, Users, FileText, Settings, LogOut, Menu, MapPin, Ruler, ClipboardList, Calculator, Scale, Zap } from 'lucide-react';
+import { Gauge, Package, Calendar, ArrowLeftRight, Wrench, Users, FileText, Settings, LogOut, Menu, MapPin, Ruler, ClipboardList, Calculator, Scale, Zap, Cog } from 'lucide-react';
 import LogoutConfirmDialog from '@/components/LogoutConfirmDialog';
 import { APP_NAME, getVersionString } from '@/config/appVersion';
 import type { UserRole } from '@/types';
@@ -38,6 +38,11 @@ const navItems: NavItem[] = [{
   href: '/amperimetros',
   label: 'Amperímetros',
   icon: Zap,
+  roles: ['admin', 'operador', 'espectador']
+}, {
+  href: '/afericoes-maquinas',
+  label: 'Aferições de Máquinas',
+  icon: Cog,
   roles: ['admin', 'operador', 'espectador']
 }, {
   href: '/tipos-instrumento',

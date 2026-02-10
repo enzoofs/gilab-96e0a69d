@@ -60,7 +60,7 @@ export default function InstrumentTypesPage() {
   const [formData, setFormData] = useState({
     nome: '',
     categoria: 'dimensional' as InstrumentCategory,
-    aplicavelPara: 'todos' as 'instrumento' | 'balanca' | 'amperimetro' | 'todos',
+    aplicavelPara: 'todos' as 'instrumento' | 'balanca' | 'amperimetro' | 'maquina' | 'todos',
     unidadeMedicao: 'mm' as MeasurementUnit,
     faixaTrabalho: '',
     resolucao: '',
@@ -312,7 +312,7 @@ export default function InstrumentTypesPage() {
                   </TableCell>
                   <TableCell>
                     <Badge variant="outline" className="text-xs">
-                      {{ todos: 'Todos', instrumento: 'Instrumentos', balanca: 'Balanças', amperimetro: 'Amperímetros' }[type.aplicavelPara || 'todos']}
+                      {{ todos: 'Todos', instrumento: 'Instrumentos', balanca: 'Balanças', amperimetro: 'Amperímetros', maquina: 'Máquinas' }[type.aplicavelPara || 'todos']}
                     </Badge>
                   </TableCell>
                   <TableCell>{type.unidadeMedicao}</TableCell>
@@ -394,7 +394,7 @@ export default function InstrumentTypesPage() {
                 <Label htmlFor="aplicavelPara">Aplicável para</Label>
                 <Select
                   value={formData.aplicavelPara}
-                  onValueChange={(value: 'instrumento' | 'balanca' | 'amperimetro' | 'todos') => setFormData(prev => ({ ...prev, aplicavelPara: value }))}
+                  onValueChange={(value: 'instrumento' | 'balanca' | 'amperimetro' | 'maquina' | 'todos') => setFormData(prev => ({ ...prev, aplicavelPara: value }))}
                 >
                   <SelectTrigger>
                     <SelectValue />
@@ -404,6 +404,7 @@ export default function InstrumentTypesPage() {
                     <SelectItem value="instrumento">Instrumentos</SelectItem>
                     <SelectItem value="balanca">Balanças</SelectItem>
                     <SelectItem value="amperimetro">Amperímetros</SelectItem>
+                    <SelectItem value="maquina">Máquinas</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

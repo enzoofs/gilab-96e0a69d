@@ -259,6 +259,7 @@ const CATEGORY_LABELS: Record<ItemCategory, string> = {
   instrumento: 'Instrumento',
   balanca: 'Balança',
   amperimetro: 'Amperímetro',
+  maquina: 'Máquina',
 };
 
 export default function ImportDataDialog({ open, onOpenChange, onSuccess, importCategory = 'instrumento' }: ImportDataDialogProps) {

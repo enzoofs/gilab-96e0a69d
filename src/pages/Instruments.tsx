@@ -69,6 +69,7 @@ const CATEGORY_CONFIG: Record<ItemCategory, { title: string; singular: string; p
   instrumento: { title: 'Instrumentos', singular: 'Instrumento', plural: 'instrumentos' },
   balanca: { title: 'Balanças', singular: 'Balança', plural: 'balanças' },
   amperimetro: { title: 'Amperímetros', singular: 'Amperímetro', plural: 'amperímetros' },
+  maquina: { title: 'Aferições de Máquinas', singular: 'Máquina', plural: 'máquinas' },
 };
 
 export default function InstrumentsPage({ categoriaItem = 'instrumento' }: InstrumentsPageProps) {
@@ -624,7 +625,7 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => navigate(`/${categoriaItem === 'instrumento' ? 'instrumentos' : categoriaItem === 'balanca' ? 'balancas' : 'amperimetros'}/${instrument.id}`)}
+                          onClick={() => navigate(`/${{ instrumento: 'instrumentos', balanca: 'balancas', amperimetro: 'amperimetros', maquina: 'afericoes-maquinas' }[categoriaItem]}/${instrument.id}`)}
                         >
                           <Eye className="w-4 h-4" />
                         </Button>
