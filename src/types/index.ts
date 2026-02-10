@@ -106,7 +106,10 @@ export type LogAction =
   | 'troca_instrumento'
   | 'troca_registrada'
   | 'instrumento_ocultado'
-  | 'instrumento_reexibido';
+  | 'instrumento_reexibido'
+  | 'instrumento_deletado'
+  | 'instrumento_restaurado'
+  | 'instrumento_excluido_permanente';
 
 // ============= INTERFACES =============
 
@@ -168,6 +171,11 @@ export interface Instrument {
   dataOcultacao?: string;
   ocultadoPorUsuarioId?: string;
   ocultadoPorUsuarioNome?: string;
+  deletado?: boolean;
+  dataDelecao?: string;
+  deletadoPorUsuarioId?: string;
+  deletadoPorUsuarioNome?: string;
+  motivoDelecao?: string;
   dataCriacao: string;
   dataAtualizacao: string;
 }
