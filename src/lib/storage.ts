@@ -727,13 +727,62 @@ export function restoreBackup(backup: BackupData, mode: 'replace' | 'merge'): vo
       localStorage.setItem(STORAGE_KEYS.TIPOS_INSTRUMENTO, JSON.stringify(backup.tiposInstrumento));
     }
 
-    // 2.4 - INSTRUMENTOS (estado base, sem localAtualId - será recalculado)
+    // 2.4 - INSTRUMENTOS (com migração de localAtualId de campos legados)
     if (backup.instrumentos && Array.isArray(backup.instrumentos)) {
-      const instrumentosBase = backup.instrumentos.map(inst => ({
-        ...inst,
-        localAtualId: undefined as string | undefined,
-      }));
-      localStorage.setItem(STORAGE_KEYS.INSTRUMENTOS, JSON.stringify(instrumentosBase));
+      // Carregar locais já restaurados para migração
+      const locaisRestaurados: Location[] = JSON.parse(localStorage.getItem(STORAGE_KEYS.LOCAIS) || '[]');
+      const locaisCriados: Location[] = [];
+
+      const normalizeName = (s: string) => s.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+      const findLocationByText = (text: string): Location | undefined => {
+        const normalized = normalizeName(text);
+        return [...locaisRestaurados, ...locaisCriados].find(l => normalizeName(l.nome) === normalized);
+      };
+
+      const instrumentosNormalizados = backup.instrumentos.map(inst => {
+        const instAny = inst as unknown as Record<string, unknown>;
+        let localAtualId = inst.localAtualId;
+
+        // Se localAtualId existe, verificar se o local realmente está presente
+        if (localAtualId) {
+          const exists = [...locaisRestaurados, ...locaisCriados].find(l => l.id === localAtualId);
+          if (exists) return { ...inst, localAtualId };
+          // localAtualId aponta para local inexistente - tentar migrar
+        }
+
+        // Tentar resolver por campos legados
+        const legacyFields = [instAny.local, instAny.localNome, instAny.localAtual, instAny.localTag];
+        for (const field of legacyFields) {
+          if (field && typeof field === 'string' && field.trim()) {
+            const found = findLocationByText(field as string);
+            if (found) {
+              return { ...inst, localAtualId: found.id };
+            }
+            // Criar local automaticamente
+            const novoLocal: Location = {
+              id: generateId(),
+              nome: (field as string).trim(),
+              tipo: 'maquina',
+              ativo: true,
+              dataCriacao: new Date().toISOString(),
+              dataAtualizacao: new Date().toISOString(),
+            };
+            locaisCriados.push(novoLocal);
+            return { ...inst, localAtualId: novoLocal.id };
+          }
+        }
+
+        return { ...inst, localAtualId };
+      });
+
+      // Salvar locais atualizados (originais + criados automaticamente)
+      if (locaisCriados.length > 0) {
+        const todosLocais = [...locaisRestaurados, ...locaisCriados];
+        localStorage.setItem(STORAGE_KEYS.LOCAIS, JSON.stringify(todosLocais));
+      }
+
+      localStorage.setItem(STORAGE_KEYS.INSTRUMENTOS, JSON.stringify(instrumentosNormalizados));
     }
 
     // 2.5 - TROCAS (CRÍTICO: histórico de movimentações)
