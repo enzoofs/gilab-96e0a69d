@@ -339,6 +339,8 @@ export function saveLogs(logs: LogEntry[]): void {
   saveToStorage(STORAGE_KEYS.LOGS, logs);
 }
 
+const MAX_LOGS = 10000;
+
 export function addLog(
   acao: LogAction,
   detalhes: string,
@@ -357,6 +359,53 @@ export function addLog(
   };
   const logs = getLogs();
   logs.push(log);
+  // Cap at MAX_LOGS
+  if (logs.length > MAX_LOGS) {
+    logs.splice(0, logs.length - MAX_LOGS);
+  }
+  saveLogs(logs);
+}
+
+// Enhanced log function with full metadata
+export interface AddLogEventParams {
+  action: LogAction;
+  module: import('@/types').LogModule;
+  details: string;
+  entityType?: import('@/types').LogEntityType;
+  entityId?: string;
+  entityCode?: string;
+  severity?: import('@/types').LogSeverity;
+  diff?: import('@/types').LogDiffEntry[];
+  meta?: Record<string, unknown>;
+  // User info - if not provided, must be passed
+  userName: string;
+  userId: string;
+  userRole?: string;
+}
+
+export function addLogEvent(params: AddLogEventParams): void {
+  const log: LogEntry = {
+    id: generateId(),
+    timestamp: new Date().toISOString(),
+    usuarioNome: params.userName,
+    usuarioId: params.userId,
+    usuarioRole: params.userRole,
+    acao: params.action,
+    detalhes: params.details,
+    module: params.module,
+    entityType: params.entityType,
+    entityId: params.entityId,
+    entityCode: params.entityCode,
+    severity: params.severity || 'info',
+    diff: params.diff,
+    meta: params.meta,
+    instrumentoId: params.entityType === 'instrumento' ? params.entityId : undefined,
+  };
+  const logs = getLogs();
+  logs.push(log);
+  if (logs.length > MAX_LOGS) {
+    logs.splice(0, logs.length - MAX_LOGS);
+  }
   saveLogs(logs);
 }
 
