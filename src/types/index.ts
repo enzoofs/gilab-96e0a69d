@@ -278,14 +278,39 @@ export interface Exchange {
   dataCriacao: string;
 }
 
+// Módulo do sistema para logs
+export type LogModule = 'usuarios' | 'instrumentos' | 'locais' | 'trocas' | 'calibracoes' | 'manutencoes' | 'backup' | 'sistema';
+
+// Severidade do log
+export type LogSeverity = 'info' | 'warning' | 'critical';
+
+// Tipo de entidade referenciada
+export type LogEntityType = 'instrumento' | 'local' | 'troca' | 'calibracao' | 'manutencao' | 'usuario' | 'tipo_instrumento';
+
+// Diff de edição
+export interface LogDiffEntry {
+  campo: string;
+  de: unknown;
+  para: unknown;
+}
+
 export interface LogEntry {
   id: string;
   timestamp: string;
   usuarioNome: string;
   usuarioId: string;
+  usuarioRole?: string;
   acao: LogAction;
   detalhes: string;
   instrumentoId?: string;
+  // Campos expandidos
+  module?: LogModule;
+  entityType?: LogEntityType;
+  entityId?: string;
+  entityCode?: string;
+  severity?: LogSeverity;
+  diff?: LogDiffEntry[];
+  meta?: Record<string, unknown>;
 }
 
 export interface AppConfig {

@@ -12,6 +12,7 @@ import Register from "@/pages/Register";
 import InitSetup, { isSystemInitialized } from "@/pages/InitSetup";
 import Dashboard from "@/pages/Dashboard";
 import NotFound from "@/pages/NotFound";
+import LogsPage from "@/pages/Logs";
 import UsersPage from "@/pages/admin/Users";
 import ProfilePage from "@/pages/Profile";
 import InstrumentsPage from "@/pages/Instruments";
@@ -155,8 +156,7 @@ function AppRoutes() {
       <Route path="/relatorios/por-local" element={<ProtectedRoute operatorOnly><InstrumentsByLocationPage /></ProtectedRoute>} />
       <Route path="/contagem" element={<ProtectedRoute operatorOnly><InstrumentCountPage /></ProtectedRoute>} />
       {/* Placeholder routes */}
-      <Route path="/logs" element={<ProtectedRoute adminOnly><div className="p-4"><h1 className="text-2xl font-bold">Logs</h1><p className="text-muted-foreground">Em desenvolvimento...</p></div></ProtectedRoute>} />
-      <Route path="/logs" element={<ProtectedRoute adminOnly><div className="p-4"><h1 className="text-2xl font-bold">Logs</h1><p className="text-muted-foreground">Em desenvolvimento...</p></div></ProtectedRoute>} />
+      <Route path="/logs" element={<ProtectedRoute adminOnly><LogsPage /></ProtectedRoute>} />
       <Route path="/configuracoes" element={<ProtectedRoute><div className="p-4"><h1 className="text-2xl font-bold">Configurações</h1><p className="text-muted-foreground">Em desenvolvimento...</p></div></ProtectedRoute>} />
       <Route path="*" element={<NotFound />} />
     </Routes>
