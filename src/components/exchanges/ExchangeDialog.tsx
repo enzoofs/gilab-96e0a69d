@@ -12,8 +12,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
 import { toast } from 'sonner';
-import { ArrowUp, ArrowDown, MapPin, AlertCircle, User, CheckCircle2, XCircle } from 'lucide-react';
+import { ArrowUp, ArrowDown, MapPin, AlertCircle, User, CheckCircle2, XCircle, CalendarClock } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { format } from 'date-fns';
 
 interface ExchangeDialogProps {
   open: boolean;
@@ -46,6 +47,7 @@ export default function ExchangeDialog({
   const [localId, setLocalId] = useState<string>('');
   const [motivo, setMotivo] = useState<string>('');
   const [operador, setOperador] = useState<string>('');
+  const [dataHora, setDataHora] = useState<string>('');
 
   // Validation state for instrument entry
   const [instrumentoEntraStatus, setInstrumentoEntraStatus] = useState<'idle' | 'valid' | 'invalid' | 'unavailable'>('idle');
@@ -79,6 +81,7 @@ export default function ExchangeDialog({
       setLocalId('');
       setMotivo('');
       setOperador('');
+      setDataHora(format(new Date(), "yyyy-MM-dd'T'HH:mm"));
 
       // If preselected instrument
       if (preselectedInstrumentId) {
@@ -166,6 +169,7 @@ export default function ExchangeDialog({
       motivo,
       operador: operador.trim(),
       usuarioSistema: { id: user.id, nome: user.nome },
+      dataHora: dataHora ? new Date(dataHora).toISOString() : undefined,
     });
 
     setIsSubmitting(false);
@@ -371,11 +375,26 @@ export default function ExchangeDialog({
             />
           </div>
 
+          {/* Data/Hora da troca */}
+          <div>
+            <Label htmlFor="dataHora" className="flex items-center gap-2 mb-2">
+              <CalendarClock className="w-4 h-4" />
+              Data/Hora da Troca *
+            </Label>
+            <Input
+              id="dataHora"
+              type="datetime-local"
+              value={dataHora}
+              max={format(new Date(), "yyyy-MM-dd'T'HH:mm")}
+              onChange={(e) => setDataHora(e.target.value)}
+            />
+            <p className="text-xs text-muted-foreground mt-1">
+              Padrão: data/hora atual. Altere se a troca ocorreu em outro momento.
+            </p>
+          </div>
+
           {/* Info Box */}
           <div className="bg-muted p-3 rounded-md text-sm">
-            <p className="text-muted-foreground">
-              <strong>Data/Hora:</strong> {new Date().toLocaleString('pt-BR')}
-            </p>
             <p className="text-muted-foreground">
               <strong>Registrado por:</strong> {user?.nome}
             </p>

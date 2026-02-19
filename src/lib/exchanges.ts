@@ -12,6 +12,7 @@ export interface ExecuteExchangeParams {
   motivo: string;
   operador: string; // Nome digitado manualmente
   usuarioSistema: { id: string; nome: string }; // Usuário logado
+  dataHora?: string; // Data/hora manual da troca
 }
 
 export interface ExecuteExchangeResult {
@@ -134,6 +135,7 @@ export function executeExchange(params: ExecuteExchangeParams): ExecuteExchangeR
 
   // Criar registro de troca
   const now = new Date().toISOString();
+  const dataHoraFinal = params.dataHora || now;
   const exchange: Exchange = {
     id: generateId(),
     tipo: 'troca_instrumento',
@@ -148,7 +150,7 @@ export function executeExchange(params: ExecuteExchangeParams): ExecuteExchangeR
     operador: operador.trim(),
     usuarioSistema: usuarioSistema.nome,
     usuarioSistemaId: usuarioSistema.id,
-    dataHora: now,
+    dataHora: dataHoraFinal,
     dataCriacao: now,
   };
 
