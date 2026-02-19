@@ -41,7 +41,7 @@ export default function ExchangesPage() {
         
         return matchLocal && matchInstrument && matchDateStart && matchDateEnd;
       })
-      .sort((a, b) => new Date(b.dataHora).getTime() - new Date(a.dataHora).getTime());
+      .sort((a, b) => new Date(b.dataHora ?? b.dataCriacao).getTime() - new Date(a.dataHora ?? a.dataCriacao).getTime());
   }, [exchanges, filterLocal, filterInstrument, filterDateStart, filterDateEnd]);
 
   const refreshExchanges = () => {
