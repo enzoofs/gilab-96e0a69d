@@ -2,9 +2,10 @@ import { ReactNode, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBackup } from '@/contexts/BackupContext';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { downloadBackup } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { Gauge, Package, Calendar, ArrowLeftRight, Wrench, Users, FileText, Settings, LogOut, Menu, MapPin, Ruler, ClipboardList, Calculator, Scale, Zap, Cog } from 'lucide-react';
+import { Gauge, Package, Calendar, ArrowLeftRight, Wrench, Users, FileText, Settings, LogOut, Menu, MapPin, Ruler, ClipboardList, Calculator, Scale, Zap, Cog, AlertTriangle, HardDrive, LayoutDashboard } from 'lucide-react';
 import LogoutConfirmDialog from '@/components/LogoutConfirmDialog';
 import { APP_NAME, getVersionString } from '@/config/appVersion';
 import type { UserRole } from '@/types';
@@ -79,6 +80,11 @@ const navItems: NavItem[] = [{
   label: 'Contagem',
   icon: Calculator,
   roles: ['admin', 'operador']
+}, {
+  href: '/painel-laboratorio',
+  label: 'Painel do Lab',
+  icon: LayoutDashboard,
+  roles: ['admin', 'operador', 'espectador']
 }];
 const adminItems: NavItem[] = [{
   href: '/usuarios',
@@ -100,7 +106,8 @@ export default function AppLayout({
     sessionExpiry
   } = useAuth();
   const {
-    backupAtualizado
+    backupAtualizado,
+    markUpdated
   } = useBackup();
   const location = useLocation();
   const navigate = useNavigate();
@@ -186,6 +193,20 @@ export default function AppLayout({
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
+        {/* Backup Warning Banner */}
+        {!backupAtualizado && (
+          <div className="bg-warning/10 border-b border-warning/30 px-4 py-2 flex items-center justify-between gap-3 text-sm">
+            <div className="flex items-center gap-2 text-warning">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>⚠ Existem alterações não salvas desde o último backup</span>
+            </div>
+            <Button variant="outline" size="sm" className="shrink-0 gap-1.5 border-warning/50 text-warning hover:bg-warning/10" onClick={() => { downloadBackup(); markUpdated(); }}>
+              <HardDrive className="w-3.5 h-3.5" />
+              Baixar Backup
+            </Button>
+          </div>
+        )}
+
         {/* Header */}
         <header className="h-14 border-b bg-card flex items-center justify-between px-4 lg:px-6">
           <button className="lg:hidden p-2 -ml-2" onClick={() => setSidebarOpen(true)}>
