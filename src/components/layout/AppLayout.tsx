@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { downloadBackup } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { toast } from '@/hooks/use-toast';
 import { Gauge, Package, Calendar, ArrowLeftRight, Wrench, Users, FileText, Settings, LogOut, Menu, MapPin, Ruler, ClipboardList, Calculator, Scale, Zap, Cog, AlertTriangle, HardDrive, LayoutDashboard } from 'lucide-react';
 import LogoutConfirmDialog from '@/components/LogoutConfirmDialog';
 import { APP_NAME, getVersionString } from '@/config/appVersion';
@@ -200,7 +201,7 @@ export default function AppLayout({
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>⚠ Existem alterações não salvas desde o último backup</span>
             </div>
-            <Button variant="outline" size="sm" className="shrink-0 gap-1.5 border-warning/50 text-warning hover:bg-warning/10" onClick={() => { downloadBackup(); markUpdated(); }}>
+            <Button variant="outline" size="sm" className="shrink-0 gap-1.5 border-warning/50 text-warning hover:bg-warning/10" onClick={() => { downloadBackup(); markUpdated(); toast({ title: "Backup atualizado com sucesso" }); }}>
               <HardDrive className="w-3.5 h-3.5" />
               Baixar Backup
             </Button>
@@ -216,6 +217,16 @@ export default function AppLayout({
           <div className="flex-1" />
 
           <div className="flex items-center gap-4 text-sm">
+            <span className={cn(
+              "hidden sm:flex items-center gap-1.5 text-xs font-medium",
+              backupAtualizado ? "text-green-600" : "text-yellow-600"
+            )}>
+              <span className={cn(
+                "w-2 h-2 rounded-full",
+                backupAtualizado ? "bg-green-500" : "bg-yellow-500"
+              )} />
+              {backupAtualizado ? "Backup atualizado" : "Backup pendente"}
+            </span>
             <span className="text-muted-foreground hidden sm:block">
               Sessão até: <span className="font-mono">{formatExpiry()}</span>
             </span>
