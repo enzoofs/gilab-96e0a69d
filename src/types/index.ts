@@ -109,7 +109,11 @@ export type LogAction =
   | 'instrumento_reexibido'
   | 'instrumento_deletado'
   | 'instrumento_restaurado'
-  | 'instrumento_excluido_permanente';
+  | 'instrumento_excluido_permanente'
+  | 'auditoria_criada'
+  | 'auditoria_item_ok'
+  | 'auditoria_item_divergente'
+  | 'auditoria_concluida';
 
 // ============= INTERFACES =============
 
@@ -330,11 +334,13 @@ export interface BackupData {
   calibracoes: Calibration[];
   movimentacoes: Movement[];
   manutencoes: Maintenance[];
-  manutencoesRecords?: MaintenanceRecord[];  // Novo fluxo de manutenções
+  manutencoesRecords?: MaintenanceRecord[];
   logs: LogEntry[];
   locais: Location[];
   trocas: Exchange[];
   tiposInstrumento: InstrumentType[];
+  auditorias?: AuditSession[];
+  auditoriaItens?: AuditItem[];
   configuracoes: AppConfig;
 }
 
@@ -344,4 +350,48 @@ export interface AuthState {
   user: User | null;
   isAuthenticated: boolean;
   sessionExpiry: string | null;
+}
+
+// ============= AUDITORIA INTERNA =============
+
+export type AuditSessionStatus = 'em_andamento' | 'concluida' | 'concluida_com_pendencias';
+
+export type AuditItemResult = 'pendente' | 'ok' | 'ressalva' | 'nao_encontrado' | 'sem_condicao';
+
+export type AuditCorrectiveAction = 'nenhuma' | 'substituido' | 'retirado_sem_reposicao';
+
+export interface AuditSession {
+  id: string;
+  titulo: string;
+  dataHoraCriacao: string;
+  criadoPorId: string;
+  criadoPorNome: string;
+  filtroLocalIds: string[];
+  filtroSomenteMaquinas: boolean;
+  status: AuditSessionStatus;
+  dataConclusao?: string;
+}
+
+export interface AuditItem {
+  id: string;
+  auditId: string;
+  localId: string;
+  localNome: string;
+  instrumentoId: string;
+  instrumentoCodigo: string;
+  instrumentoNome: string;
+  tipoNome: string;
+  faixa: string;
+  unidade: string;
+  statusCalibracaoSnapshot: string;
+  resultado: AuditItemResult;
+  observacaoAuditoria?: string;
+  acaoCorretiva: AuditCorrectiveAction;
+  substitutoInstrumentoId?: string;
+  substitutoCodigo?: string;
+  destinoInstrumentoSai?: ExitDestination;
+  operadorDigitado?: string;
+  usuarioSistemaId?: string;
+  usuarioSistemaNome?: string;
+  dataHoraConclusao?: string;
 }

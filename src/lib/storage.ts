@@ -14,7 +14,9 @@ import type {
   LogAction,
   Location,
   Exchange,
-  InstrumentType
+  InstrumentType,
+  AuditSession,
+  AuditItem
 } from '@/types';
 
 // Chaves do localStorage
@@ -24,13 +26,15 @@ const STORAGE_KEYS = {
   CALIBRACOES: 'app_calibracoes',
   MOVIMENTACOES: 'app_movimentacoes',
   MANUTENCOES: 'app_manutencoes',
-  MANUTENCOES_RECORDS: 'app_manutencoes_records',  // Novo fluxo de manutenções
+  MANUTENCOES_RECORDS: 'app_manutencoes_records',
   LOGS: 'app_logs',
   CONFIG: 'app_config',
   SESSION: 'app_session',
   LOCAIS: 'app_locais',
   TROCAS: 'app_trocas',
   TIPOS_INSTRUMENTO: 'app_tipos_instrumento',
+  AUDITORIAS: 'app_auditorias',
+  AUDITORIA_ITENS: 'app_auditoria_itens',
 } as const;
 
 // Configuração padrão do sistema
@@ -568,6 +572,62 @@ export function deleteInstrumentType(id: string): void {
   updateInstrumentType(id, { ativo: false });
 }
 
+// ============= AUDITORIAS =============
+
+export function getAuditSessions(): AuditSession[] {
+  return getFromStorage<AuditSession[]>(STORAGE_KEYS.AUDITORIAS, []);
+}
+
+export function saveAuditSessions(sessions: AuditSession[]): void {
+  saveToStorage(STORAGE_KEYS.AUDITORIAS, sessions);
+}
+
+export function getAuditSessionById(id: string): AuditSession | undefined {
+  return getAuditSessions().find(s => s.id === id);
+}
+
+export function addAuditSession(session: AuditSession): void {
+  const sessions = getAuditSessions();
+  sessions.push(session);
+  saveAuditSessions(sessions);
+}
+
+export function updateAuditSession(id: string, updates: Partial<AuditSession>): void {
+  const sessions = getAuditSessions();
+  const index = sessions.findIndex(s => s.id === id);
+  if (index !== -1) {
+    sessions[index] = { ...sessions[index], ...updates };
+    saveAuditSessions(sessions);
+  }
+}
+
+export function getAuditItems(): AuditItem[] {
+  return getFromStorage<AuditItem[]>(STORAGE_KEYS.AUDITORIA_ITENS, []);
+}
+
+export function saveAuditItems(items: AuditItem[]): void {
+  saveToStorage(STORAGE_KEYS.AUDITORIA_ITENS, items);
+}
+
+export function getAuditItemsBySession(auditId: string): AuditItem[] {
+  return getAuditItems().filter(i => i.auditId === auditId);
+}
+
+export function updateAuditItem(id: string, updates: Partial<AuditItem>): void {
+  const items = getAuditItems();
+  const index = items.findIndex(i => i.id === id);
+  if (index !== -1) {
+    items[index] = { ...items[index], ...updates };
+    saveAuditItems(items);
+  }
+}
+
+export function addAuditItemsBatch(newItems: AuditItem[]): void {
+  const items = getAuditItems();
+  items.push(...newItems);
+  saveAuditItems(items);
+}
+
 // ============= BACKUP =============
 
 export function createBackup(): BackupData {
@@ -584,6 +644,8 @@ export function createBackup(): BackupData {
     locais: getLocations(),
     trocas: getExchanges(),
     tiposInstrumento: getInstrumentTypes(),
+    auditorias: getAuditSessions(),
+    auditoriaItens: getAuditItems(),
     configuracoes: config,
   };
 }
@@ -700,6 +762,8 @@ export function clearAllData(): void {
   localStorage.removeItem(STORAGE_KEYS.LOCAIS);
   localStorage.removeItem(STORAGE_KEYS.TROCAS);
   localStorage.removeItem(STORAGE_KEYS.TIPOS_INSTRUMENTO);
+  localStorage.removeItem(STORAGE_KEYS.AUDITORIAS);
+  localStorage.removeItem(STORAGE_KEYS.AUDITORIA_ITENS);
   // NÃO remove SESSION para permitir restauração por usuário logado
 }
 
@@ -859,6 +923,14 @@ export function restoreBackup(backup: BackupData, mode: 'replace' | 'merge'): vo
       localStorage.setItem(STORAGE_KEYS.MANUTENCOES, JSON.stringify(backup.manutencoes));
     }
 
+    // 2.10 - AUDITORIAS
+    if (backup.auditorias && Array.isArray(backup.auditorias)) {
+      localStorage.setItem(STORAGE_KEYS.AUDITORIAS, JSON.stringify(backup.auditorias));
+    }
+    if (backup.auditoriaItens && Array.isArray(backup.auditoriaItens)) {
+      localStorage.setItem(STORAGE_KEYS.AUDITORIA_ITENS, JSON.stringify(backup.auditoriaItens));
+    }
+
     // ===== PASSO 3: REAPLICAR TROCAS (PASSO CRÍTICO) =====
     // Reconstruir estado final dos instrumentos baseado no histórico de trocas
     reapplyExchangesToInstruments();
@@ -916,6 +988,19 @@ export function restoreBackup(backup: BackupData, mode: 'replace' | 'merge'): vo
       if (!existingTypes.find(e => e.id === t.id)) existingTypes.push(t);
     });
     saveInstrumentTypes(existingTypes);
+
+    // Auditorias
+    const existingSessions = getAuditSessions();
+    backup.auditorias?.forEach(s => {
+      if (!existingSessions.find(e => e.id === s.id)) existingSessions.push(s);
+    });
+    saveAuditSessions(existingSessions);
+
+    const existingAuditItems = getAuditItems();
+    backup.auditoriaItens?.forEach(i => {
+      if (!existingAuditItems.find(e => e.id === i.id)) existingAuditItems.push(i);
+    });
+    saveAuditItems(existingAuditItems);
     
     // Reaplicar trocas para reconstruir estado
     reapplyExchangesToInstruments();
