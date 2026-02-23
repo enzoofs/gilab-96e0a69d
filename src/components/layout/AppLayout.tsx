@@ -6,7 +6,7 @@ import { downloadBackup } from '@/lib/storage';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { toast } from '@/hooks/use-toast';
-import { Gauge, Package, Calendar, ArrowLeftRight, Wrench, Users, FileText, Settings, LogOut, Menu, MapPin, Ruler, ClipboardList, Calculator, Scale, Zap, Cog, AlertTriangle, HardDrive, LayoutDashboard } from 'lucide-react';
+import { Gauge, Package, Calendar, ArrowLeftRight, Wrench, Users, FileText, Settings, LogOut, Menu, MapPin, Ruler, ClipboardList, Calculator, Scale, Zap, Cog, AlertTriangle, HardDrive, LayoutDashboard, ClipboardCheck } from 'lucide-react';
 import LogoutConfirmDialog from '@/components/LogoutConfirmDialog';
 import { APP_NAME, getVersionString } from '@/config/appVersion';
 import type { UserRole } from '@/types';
@@ -86,6 +86,11 @@ const navItems: NavItem[] = [{
   label: 'Painel do Lab',
   icon: LayoutDashboard,
   roles: ['admin', 'operador', 'espectador']
+}, {
+  href: '/auditoria',
+  label: 'Auditoria',
+  icon: ClipboardCheck,
+  roles: ['admin', 'operador']
 }];
 const adminItems: NavItem[] = [{
   href: '/usuarios',
