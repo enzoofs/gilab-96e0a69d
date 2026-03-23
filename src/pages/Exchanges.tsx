@@ -57,6 +57,7 @@ export default function ExchangesPage() {
       case 'disponivel': return 'Disponível';
       case 'calibracao': return 'Calibração';
       case 'manutencao': return 'Manutenção';
+      case 'inativo': return 'Inativo';
       default: return status || '-';
     }
   };

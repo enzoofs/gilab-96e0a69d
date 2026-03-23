@@ -196,6 +196,7 @@ function formatStatus(status?: string): string {
     case 'disponivel': return 'disponível';
     case 'calibracao': return 'calibração';
     case 'manutencao': return 'manutenção';
+    case 'inativo': return 'inativo';
     default: return status || '';
   }
 }

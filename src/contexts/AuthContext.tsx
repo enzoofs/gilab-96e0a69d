@@ -16,11 +16,13 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   sessionExpiry: Date | null;
+  sessionExpired: boolean;
   needsFirstUser: boolean;
   login: (username: string, password: string) => Promise<{ success: boolean; message: string }>;
   logout: () => void;
   refreshSession: () => void;
   checkAuth: () => void;
+  confirmExpiredLogout: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -30,6 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [sessionExpiry, setSessionExpiry] = useState<Date | null>(null);
   const [needsFirstUser, setNeedsFirstUser] = useState(false);
+  const [sessionExpired, setSessionExpired] = useState(false);
 
   const checkAuth = useCallback(() => {
     const { valid, user: currentUser, expiresAt } = checkSession();
@@ -38,8 +41,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(currentUser);
       setSessionExpiry(expiresAt ? new Date(expiresAt) : null);
     } else {
-      setUser(null);
-      setSessionExpiry(null);
+      // Only auto-clear if no user was set (initial load)
+      if (!user) {
+        setUser(null);
+        setSessionExpiry(null);
+      }
     }
     
     setNeedsFirstUser(hasNoUsers());
@@ -50,15 +56,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     checkAuth();
   }, [checkAuth]);
 
-  // Verifica sessão a cada minuto (separate effect to avoid infinite loop)
+  // Verifica sessão a cada minuto
   useEffect(() => {
     if (!user) return;
     
     const interval = setInterval(() => {
       const { valid } = checkSession();
       if (!valid) {
-        setUser(null);
-        setSessionExpiry(null);
+        // Don't auto-logout — show modal instead
+        setSessionExpired(true);
       }
     }, 60000);
     
@@ -67,7 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Detector de atividade para renovar sessão
   useEffect(() => {
-    if (!user) return;
+    if (!user || sessionExpired) return;
     
     const config = getConfig();
     
@@ -85,7 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('keydown', handleActivity);
       window.removeEventListener('touchstart', handleActivity);
     };
-  }, [user]);
+  }, [user, sessionExpired]);
 
   const login = async (username: string, password: string): Promise<{ success: boolean; message: string }> => {
     const result = await authLogin(username, password);
@@ -95,13 +101,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const config = getConfig();
       setSessionExpiry(new Date(Date.now() + config.timeoutMinutos * 60 * 1000));
       setNeedsFirstUser(false);
+      setSessionExpired(false);
     }
     
     return { success: result.success, message: result.message };
-  };
-
-  const refreshUser = () => {
-    checkAuth();
   };
 
   const logout = () => {
@@ -110,6 +113,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setUser(null);
     setSessionExpiry(null);
+    setSessionExpired(false);
+  };
+
+  const confirmExpiredLogout = () => {
+    if (user) {
+      authLogout(user.id, user.nome);
+    }
+    setUser(null);
+    setSessionExpiry(null);
+    setSessionExpired(false);
   };
 
   const refreshSession = () => {
@@ -127,11 +140,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAuthenticated: !!user,
         isLoading,
         sessionExpiry,
+        sessionExpired,
         needsFirstUser,
         login,
         logout,
         refreshSession,
         checkAuth,
+        confirmExpiredLogout,
       }}
     >
       {children}
