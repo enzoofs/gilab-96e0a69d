@@ -110,7 +110,9 @@ export default function AppLayout({
   const {
     user,
     logout,
-    sessionExpiry
+    sessionExpiry,
+    sessionExpired,
+    confirmExpiredLogout,
   } = useAuth();
   const {
     backupAtualizado,
