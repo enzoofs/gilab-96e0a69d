@@ -122,6 +122,11 @@ export default function AppLayout({
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
+
+  const handleSessionExpiredLogout = () => {
+    confirmExpiredLogout();
+    navigate('/login');
+  };
   const handleLogoutClick = () => {
     // Se backup está atualizado, faz logout direto
     if (backupAtualizado) {
