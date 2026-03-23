@@ -1,4 +1,4 @@
-import { ReactNode, useState } from 'react';
+import { ReactNode, useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBackup } from '@/contexts/BackupContext';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { toast } from '@/hooks/use-toast';
 import { Gauge, Package, Calendar, ArrowLeftRight, Wrench, Users, FileText, Settings, LogOut, Menu, MapPin, Ruler, ClipboardList, Calculator, Scale, Zap, Cog, AlertTriangle, HardDrive, LayoutDashboard, ClipboardCheck } from 'lucide-react';
 import LogoutConfirmDialog from '@/components/LogoutConfirmDialog';
+import SessionExpiredDialog from '@/components/SessionExpiredDialog';
 import { APP_NAME, getVersionString } from '@/config/appVersion';
 import type { UserRole } from '@/types';
 interface AppLayoutProps {
