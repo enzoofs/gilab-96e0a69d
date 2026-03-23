@@ -255,5 +255,8 @@ export default function AppLayout({
 
       {/* Logout Confirm Dialog */}
       <LogoutConfirmDialog open={logoutDialogOpen} onOpenChange={setLogoutDialogOpen} onConfirmLogout={handleConfirmLogout} />
+
+      {/* Session Expired Dialog */}
+      <SessionExpiredDialog open={sessionExpired} onConfirmLogout={handleSessionExpiredLogout} />
     </div>;
 }
