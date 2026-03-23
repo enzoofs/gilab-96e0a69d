@@ -27,6 +27,7 @@ const EXIT_DESTINATIONS: { value: ExitDestination; label: string }[] = [
   { value: 'disponivel', label: 'Disponível' },
   { value: 'calibracao', label: 'Calibração' },
   { value: 'manutencao', label: 'Manutenção' },
+  { value: 'inativo', label: 'Inativo' },
 ];
 
 export default function ExchangeDialog({ 

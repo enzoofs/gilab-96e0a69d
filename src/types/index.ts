@@ -60,7 +60,7 @@ export type ReturnCondition = 'perfeito' | 'com_ressalvas' | 'necessita_manutenc
 export type LocationType = 'maquina' | 'setor' | 'pessoa';
 
 // Destino de saída para troca
-export type ExitDestination = 'disponivel' | 'calibracao' | 'manutencao';
+export type ExitDestination = 'disponivel' | 'calibracao' | 'manutencao' | 'inativo';
 
 // Tipos de ação para log (atualizado)
 export type LogAction =
