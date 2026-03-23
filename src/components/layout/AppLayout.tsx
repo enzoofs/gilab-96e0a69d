@@ -1,4 +1,4 @@
-import { ReactNode, useState } from 'react';
+import { ReactNode, useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useBackup } from '@/contexts/BackupContext';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { toast } from '@/hooks/use-toast';
 import { Gauge, Package, Calendar, ArrowLeftRight, Wrench, Users, FileText, Settings, LogOut, Menu, MapPin, Ruler, ClipboardList, Calculator, Scale, Zap, Cog, AlertTriangle, HardDrive, LayoutDashboard, ClipboardCheck } from 'lucide-react';
 import LogoutConfirmDialog from '@/components/LogoutConfirmDialog';
+import SessionExpiredDialog from '@/components/SessionExpiredDialog';
 import { APP_NAME, getVersionString } from '@/config/appVersion';
 import type { UserRole } from '@/types';
 interface AppLayoutProps {
@@ -109,7 +110,9 @@ export default function AppLayout({
   const {
     user,
     logout,
-    sessionExpiry
+    sessionExpiry,
+    sessionExpired,
+    confirmExpiredLogout,
   } = useAuth();
   const {
     backupAtualizado,
@@ -119,6 +122,11 @@ export default function AppLayout({
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
+
+  const handleSessionExpiredLogout = () => {
+    confirmExpiredLogout();
+    navigate('/login');
+  };
   const handleLogoutClick = () => {
     // Se backup está atualizado, faz logout direto
     if (backupAtualizado) {
@@ -247,5 +255,8 @@ export default function AppLayout({
 
       {/* Logout Confirm Dialog */}
       <LogoutConfirmDialog open={logoutDialogOpen} onOpenChange={setLogoutDialogOpen} onConfirmLogout={handleConfirmLogout} />
+
+      {/* Session Expired Dialog */}
+      <SessionExpiredDialog open={sessionExpired} onConfirmLogout={handleSessionExpiredLogout} />
     </div>;
 }
