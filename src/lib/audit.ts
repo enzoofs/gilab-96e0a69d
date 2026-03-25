@@ -35,6 +35,9 @@ export interface CreateAuditParams {
   titulo: string;
   localIds: string[];
   somenteMaquinas: boolean;
+  incluirInstrumentos: boolean;
+  incluirBalancas: boolean;
+  incluirAmperimetros: boolean;
   userId: string;
   userName: string;
 }
@@ -49,6 +52,9 @@ export function createAuditSession(params: CreateAuditParams): { session: AuditS
     criadoPorNome: params.userName,
     filtroLocalIds: params.localIds,
     filtroSomenteMaquinas: params.somenteMaquinas,
+    incluirInstrumentos: params.incluirInstrumentos,
+    incluirBalancas: params.incluirBalancas,
+    incluirAmperimetros: params.incluirAmperimetros,
     status: 'em_andamento',
   };
 
@@ -67,12 +73,20 @@ export function createAuditSession(params: CreateAuditParams): { session: AuditS
 
   const targetLocationIds = new Set(targetLocations.map(l => l.id));
 
-  // Get instruments allocated to target locations with status em_uso
-  const auditInstruments = instruments.filter(i =>
-    i.localAtualId &&
-    targetLocationIds.has(i.localAtualId) &&
-    i.status === 'em_uso'
-  );
+  // Build allowed categories
+  const allowedCategories = new Set<string>();
+  if (params.incluirInstrumentos) allowedCategories.add('instrumento');
+  if (params.incluirBalancas) allowedCategories.add('balanca');
+  if (params.incluirAmperimetros) allowedCategories.add('amperimetro');
+
+  // Get instruments allocated to target locations with status em_uso, filtered by category
+  const auditInstruments = instruments.filter(i => {
+    const cat = i.categoriaItem || 'instrumento';
+    return i.localAtualId &&
+      targetLocationIds.has(i.localAtualId) &&
+      i.status === 'em_uso' &&
+      allowedCategories.has(cat);
+  });
 
   const items: AuditItem[] = auditInstruments.map(inst => {
     const loc = getLocationById(inst.localAtualId!);
@@ -88,6 +102,7 @@ export function createAuditSession(params: CreateAuditParams): { session: AuditS
       instrumentoCodigo: inst.tag,
       instrumentoNome: inst.nome,
       tipoNome: tipo?.nome || '',
+      categoriaItem: inst.categoriaItem || 'instrumento',
       faixa: inst.faixa || (inst.faixaMin != null && inst.faixaMax != null ? `${inst.faixaMin}-${inst.faixaMax}` : ''),
       unidade: inst.unidadeMedicao || '',
       statusCalibracaoSnapshot: calStatus,

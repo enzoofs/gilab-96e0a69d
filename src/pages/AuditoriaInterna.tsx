@@ -139,6 +139,9 @@ function CreateAuditView({ user, onCreated, onCancel }: {
   const [somenteMaquinas, setSomenteMaquinas] = useState(true);
   const [selectedLocals, setSelectedLocals] = useState<string[]>([]);
   const [filterText, setFilterText] = useState('');
+  const [incluirInstrumentos, setIncluirInstrumentos] = useState(true);
+  const [incluirBalancas, setIncluirBalancas] = useState(false);
+  const [incluirAmperimetros, setIncluirAmperimetros] = useState(false);
 
   const locations = useMemo(() => {
     let locs = getLocations().filter(l => l.ativo);
@@ -164,10 +167,17 @@ function CreateAuditView({ user, onCreated, onCancel }: {
       toast({ title: 'Informe o título da auditoria', variant: 'destructive' });
       return;
     }
+    if (!incluirInstrumentos && !incluirBalancas && !incluirAmperimetros) {
+      toast({ title: 'Selecione pelo menos um tipo para auditoria', variant: 'destructive' });
+      return;
+    }
     const { session, itemCount } = createAuditSession({
       titulo: titulo.trim(),
       localIds: selectedLocals,
       somenteMaquinas,
+      incluirInstrumentos,
+      incluirBalancas,
+      incluirAmperimetros,
       userId: user.id,
       userName: user.nome,
     });
@@ -191,6 +201,24 @@ function CreateAuditView({ user, onCreated, onCancel }: {
         <div className="flex items-center gap-2">
           <Checkbox id="somenteMaquinas" checked={somenteMaquinas} onCheckedChange={(v) => setSomenteMaquinas(!!v)} />
           <Label htmlFor="somenteMaquinas">Somente máquinas</Label>
+        </div>
+
+        <div className="space-y-2">
+          <Label>Tipos incluídos na auditoria</Label>
+          <div className="flex flex-col gap-2 pl-1">
+            <label className="flex items-center gap-2 text-sm cursor-pointer">
+              <Checkbox checked={incluirInstrumentos} onCheckedChange={(v) => setIncluirInstrumentos(!!v)} />
+              Instrumentos
+            </label>
+            <label className="flex items-center gap-2 text-sm cursor-pointer">
+              <Checkbox checked={incluirBalancas} onCheckedChange={(v) => setIncluirBalancas(!!v)} />
+              Balanças
+            </label>
+            <label className="flex items-center gap-2 text-sm cursor-pointer">
+              <Checkbox checked={incluirAmperimetros} onCheckedChange={(v) => setIncluirAmperimetros(!!v)} />
+              Amperímetros
+            </label>
+          </div>
         </div>
 
         <div className="space-y-2">
