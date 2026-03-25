@@ -368,6 +368,9 @@ export interface AuditSession {
   criadoPorNome: string;
   filtroLocalIds: string[];
   filtroSomenteMaquinas: boolean;
+  incluirInstrumentos: boolean;
+  incluirBalancas: boolean;
+  incluirAmperimetros: boolean;
   status: AuditSessionStatus;
   dataConclusao?: string;
 }
@@ -381,6 +384,7 @@ export interface AuditItem {
   instrumentoCodigo: string;
   instrumentoNome: string;
   tipoNome: string;
+  categoriaItem?: string;
   faixa: string;
   unidade: string;
   statusCalibracaoSnapshot: string;
