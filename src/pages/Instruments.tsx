@@ -40,6 +40,7 @@ const STATUS_OPTIONS: { value: InstrumentStatus; label: string; className: strin
   { value: 'calibracao', label: 'Calibração', className: 'status-manutencao' },
   { value: 'manutencao', label: 'Manutenção', className: 'status-manutencao' },
   { value: 'inativo', label: 'Inativo', className: 'status-inativo' },
+  { value: 'descartado', label: 'Descartado', className: 'status-inativo' },
 ];
 
 const MEASUREMENT_UNITS: { value: MeasurementUnit; label: string }[] = [
@@ -487,6 +488,10 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
       inativo: {
         label: 'Inativo',
         className: 'bg-gray-500/15 text-gray-600 dark:text-gray-400 border-gray-500/30',
+      },
+      descartado: {
+        label: 'Descartado',
+        className: 'bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/30',
       },
     };
     const config = statusMap[status] || { label: status, className: 'bg-gray-100 text-gray-600' };

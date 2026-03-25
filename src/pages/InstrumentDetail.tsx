@@ -19,6 +19,7 @@ const STATUS_CONFIG: Record<InstrumentStatus, { label: string; className: string
   calibracao: { label: 'Calibração', className: 'status-manutencao' },
   manutencao: { label: 'Manutenção', className: 'status-manutencao' },
   inativo: { label: 'Inativo', className: 'status-inativo' },
+  descartado: { label: 'Descartado', className: 'status-inativo' },
 };
 
 export default function InstrumentDetailPage() {
