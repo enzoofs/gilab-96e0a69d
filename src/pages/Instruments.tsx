@@ -489,6 +489,10 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
         label: 'Inativo',
         className: 'bg-gray-500/15 text-gray-600 dark:text-gray-400 border-gray-500/30',
       },
+      descartado: {
+        label: 'Descartado',
+        className: 'bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/30',
+      },
     };
     const config = statusMap[status] || { label: status, className: 'bg-gray-100 text-gray-600' };
     return (
