@@ -359,18 +359,19 @@ function ExecuteAuditView({ sessionId, user, onBack }: {
         {grouped.map(([localId, group]) => (
           <AccordionItem key={localId} value={localId} className="print:border-b">
             <AccordionTrigger className="text-base font-semibold">
-              {group.localNome} ({group.items.length} instrumentos)
+              {group.localNome} ({group.items.length} itens)
             </AccordionTrigger>
             <AccordionContent>
               <div className="space-y-2">
                 {group.items.map(item => (
                   <div key={item.id} className="border rounded-md p-3 flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
-                    <div className="space-y-0.5 min-w-0 flex-1">
-                      <div className="font-mono font-semibold text-sm">{item.instrumentoCodigo}</div>
-                      <div className="text-sm truncate">{item.instrumentoNome}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {item.tipoNome && `${item.tipoNome} · `}{item.faixa && `${item.faixa} `}{item.unidade}
-                      </div>
+                     <div className="space-y-0.5 min-w-0 flex-1">
+                       <div className="font-mono font-semibold text-sm">{item.instrumentoCodigo}</div>
+                       <div className="text-sm truncate">{item.instrumentoNome}</div>
+                       <div className="text-xs text-muted-foreground">
+                         {item.categoriaItem && <Badge variant="outline" className="mr-1 text-xs">{getCategoryLabel(item.categoriaItem)}</Badge>}
+                         {item.tipoNome && `${item.tipoNome} · `}{item.faixa && `${item.faixa} `}{item.unidade}
+                       </div>
                       <CalibrationBadge status={item.statusCalibracaoSnapshot as CalibrationStatus} />
                       {item.resultado !== 'pendente' && (
                         <div className="mt-1">
@@ -574,6 +575,17 @@ function DivergenceDialog({ item, user, onClose }: {
       </DialogContent>
     </Dialog>
   );
+}
+
+// ============= HELPERS =============
+
+function getCategoryLabel(cat?: string): string {
+  switch (cat) {
+    case 'balanca': return 'Balança';
+    case 'amperimetro': return 'Amperímetro';
+    case 'instrumento':
+    default: return 'Instrumento';
+  }
 }
 
 // ============= HELPER BADGES =============
