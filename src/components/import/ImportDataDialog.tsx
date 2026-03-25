@@ -108,7 +108,7 @@ function parseInstrumentStatus(value: unknown): ParsedStatusResult {
     // inativo
     'inativo': 'inativo',
     'baixa': 'inativo',
-    'descartado': 'inativo',
+    'descartado': 'descartado',
     'desativado': 'inativo',
     'inactive': 'inativo',
     'fora_de_uso': 'inativo',

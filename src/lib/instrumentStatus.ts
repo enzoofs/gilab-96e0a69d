@@ -38,6 +38,11 @@ export function getStatusBadgeProps(status: InstrumentStatus): StatusBadgeProps 
         label: 'Inativo',
         className: 'bg-gray-500/15 text-gray-600 dark:text-gray-400 border-gray-500/30 hover:bg-gray-500/20',
       };
+    case 'descartado':
+      return {
+        label: 'Descartado',
+        className: 'bg-red-500/15 text-red-700 dark:text-red-400 border-red-500/30 hover:bg-red-500/20',
+      };
     default:
       return {
         label: status || 'Desconhecido',
@@ -55,4 +60,5 @@ export const INSTRUMENT_STATUS_OPTIONS: { value: InstrumentStatus; label: string
   { value: 'calibracao', label: 'Calibração' },
   { value: 'manutencao', label: 'Manutenção' },
   { value: 'inativo', label: 'Inativo' },
+  { value: 'descartado', label: 'Descartado' },
 ];

@@ -40,6 +40,7 @@ const STATUS_OPTIONS: { value: InstrumentStatus; label: string; className: strin
   { value: 'calibracao', label: 'Calibração', className: 'status-manutencao' },
   { value: 'manutencao', label: 'Manutenção', className: 'status-manutencao' },
   { value: 'inativo', label: 'Inativo', className: 'status-inativo' },
+  { value: 'descartado', label: 'Descartado', className: 'status-inativo' },
 ];
 
 const MEASUREMENT_UNITS: { value: MeasurementUnit; label: string }[] = [

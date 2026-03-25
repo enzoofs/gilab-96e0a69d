@@ -197,6 +197,7 @@ function formatStatus(status?: string): string {
     case 'calibracao': return 'calibração';
     case 'manutencao': return 'manutenção';
     case 'inativo': return 'inativo';
+    case 'descartado': return 'descartado';
     default: return status || '';
   }
 }

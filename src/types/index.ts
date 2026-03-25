@@ -4,7 +4,7 @@
 export type UserRole = 'admin' | 'operador' | 'espectador';
 
 // Status do instrumento (atualizado)
-export type InstrumentStatus = 'disponivel' | 'em_uso' | 'calibracao' | 'manutencao' | 'inativo';
+export type InstrumentStatus = 'disponivel' | 'em_uso' | 'calibracao' | 'manutencao' | 'inativo' | 'descartado';
 
 // Categoria de instrumento (usado para agrupamento visual)
 export type InstrumentCategory = 'dimensional' | 'massa' | 'pressao' | 'temperatura' | 'torque' | 'eletrico' | 'magnetico' | 'outro';
@@ -60,7 +60,7 @@ export type ReturnCondition = 'perfeito' | 'com_ressalvas' | 'necessita_manutenc
 export type LocationType = 'maquina' | 'setor' | 'pessoa';
 
 // Destino de saída para troca
-export type ExitDestination = 'disponivel' | 'calibracao' | 'manutencao' | 'inativo';
+export type ExitDestination = 'disponivel' | 'calibracao' | 'manutencao' | 'inativo' | 'descartado';
 
 // Tipos de ação para log (atualizado)
 export type LogAction =
