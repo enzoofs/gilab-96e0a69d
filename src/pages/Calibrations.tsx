@@ -568,11 +568,12 @@ export default function CalibrationsPage() {
           
           <div className="space-y-4 max-h-[60vh] overflow-y-auto">
             {/* Instrumento - Autocomplete */}
-            <InstrumentAutocomplete
-              instruments={instruments}
-              selectedId={formData.instrumentoId}
-              onSelect={(id) => setFormData(prev => ({ ...prev, instrumentoId: id }))}
-            />
+            <div>
+              <InstrumentAutocomplete
+                instruments={instruments}
+                selectedId={formData.instrumentoId}
+                onSelect={(id) => setFormData(prev => ({ ...prev, instrumentoId: id }))}
+              />
               
               {/* Aviso se instrumento sem tipo/periodicidade */}
               {formData.instrumentoId && !canSubmitCalibration && (
