@@ -32,6 +32,7 @@ import { format, parseISO, differenceInDays } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import ImportCalibrationsDialog from '@/components/calibrations/ImportCalibrationsDialog';
+import InstrumentAutocomplete from '@/components/calibrations/InstrumentAutocomplete';
 import {
   AlertDialog,
   AlertDialogAction,
