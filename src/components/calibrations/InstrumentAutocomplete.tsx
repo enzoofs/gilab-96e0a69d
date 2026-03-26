@@ -21,7 +21,7 @@ export default function InstrumentAutocomplete({ instruments, selectedId, onSele
     return instruments.filter(i => 
       i.status !== 'descartado' && 
       i.status !== 'inativo' &&
-      !i.deletedAt
+      !(i as any).deletedAt
     );
   }, [instruments]);
 
@@ -110,11 +110,14 @@ export default function InstrumentAutocomplete({ instruments, selectedId, onSele
           }`}
         />
         {isValid && (
-          <CheckCircle2
-            className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-green-500 cursor-pointer"
+          <button
+            type="button"
             onClick={handleClear}
+            className="absolute right-3 top-1/2 -translate-y-1/2"
             title="Limpar seleção"
-          />
+          >
+            <CheckCircle2 className="h-4 w-4 text-green-500" />
+          </button>
         )}
         {isInvalid && (
           <XCircle className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-destructive" />
