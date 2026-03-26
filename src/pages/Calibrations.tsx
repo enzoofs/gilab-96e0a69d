@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import {
@@ -27,11 +27,12 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { toast } from 'sonner';
-import { Plus, Pencil, Trash2, Calendar as CalendarIcon, CheckCircle2, XCircle, AlertTriangle, AlertCircle, Upload, Eye } from 'lucide-react';
+import { Plus, Pencil, Trash2, Calendar as CalendarIcon, CheckCircle2, XCircle, AlertTriangle, AlertCircle, Upload, Eye, Search } from 'lucide-react';
 import { format, parseISO, differenceInDays } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import ImportCalibrationsDialog from '@/components/calibrations/ImportCalibrationsDialog';
+import InstrumentAutocomplete from '@/components/calibrations/InstrumentAutocomplete';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -567,25 +568,13 @@ export default function CalibrationsPage() {
           </DialogHeader>
           
           <div className="space-y-4 max-h-[60vh] overflow-y-auto">
-            {/* Instrumento */}
+            {/* Instrumento - Autocomplete */}
             <div>
-              <Label htmlFor="instrumentoId">Instrumento *</Label>
-              <Select
-                value={formData.instrumentoId || "none"}
-                onValueChange={(value) => setFormData(prev => ({ ...prev, instrumentoId: value === "none" ? "" : value }))}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Selecione o instrumento..." />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Selecione...</SelectItem>
-                  {instruments.map(instrument => (
-                    <SelectItem key={instrument.id} value={instrument.id}>
-                      {instrument.tag} - {instrument.nome}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <InstrumentAutocomplete
+                instruments={instruments}
+                selectedId={formData.instrumentoId}
+                onSelect={(id) => setFormData(prev => ({ ...prev, instrumentoId: id }))}
+              />
               
               {/* Aviso se instrumento sem tipo/periodicidade */}
               {formData.instrumentoId && !canSubmitCalibration && (
