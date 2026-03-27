@@ -2,20 +2,21 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { getInstrumentStats, getDaysSinceLastBackup, downloadBackup, getExchanges, getLocationById } from '@/lib/storage';
+import { getDaysSinceLastBackup, downloadBackup, getExchanges, getStatsByCategory } from '@/lib/storage';
 import { useBackup } from '@/contexts/BackupContext';
-import { Gauge, Package, Wrench, AlertTriangle, HardDrive, Plus, Calendar, ArrowRight, ArrowLeftRight, Settings } from 'lucide-react';
+import { HardDrive, Plus, Calendar, ArrowRight, ArrowLeftRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useMemo } from 'react';
+import CategoryStatsBlock from '@/components/dashboard/CategoryStatsBlock';
 
 export default function Dashboard() {
   const { user } = useAuth();
   const { markUpdated } = useBackup();
   const navigate = useNavigate();
-  const stats = getInstrumentStats();
   const daysSinceBackup = getDaysSinceLastBackup();
 
-  // Get last 5 exchanges
+  const statsByCategory = useMemo(() => getStatsByCategory(), []);
+
   const lastExchanges = useMemo(() => {
     const exchanges = getExchanges();
     return exchanges
@@ -48,68 +49,39 @@ export default function Dashboard() {
 
   const canPerformActions = user?.perfil === 'admin' || user?.perfil === 'operador';
 
+  const categoryBlocks = [
+    { key: 'instrumento', title: 'Instrumentos', accent: 'text-blue-600 dark:text-blue-400' },
+    { key: 'balanca', title: 'Balanças', accent: 'text-emerald-600 dark:text-emerald-400' },
+    { key: 'amperimetro', title: 'Amperímetros', accent: 'text-purple-600 dark:text-purple-400' },
+  ];
+
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div>
         <h1 className="text-2xl font-bold">Dashboard</h1>
         <p className="text-muted-foreground">Bem-vindo, {user?.nome}</p>
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
-        <Card className="card-industrial">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Total de Instrumentos</CardTitle>
-            <Gauge className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold font-mono">{stats.total}</div>
-          </CardContent>
-        </Card>
+      {/* Stats by Category */}
+      {categoryBlocks.map(({ key, title, accent }) => {
+        const stats = statsByCategory[key];
+        if (!stats || stats.total === 0) return null;
+        return (
+          <CategoryStatsBlock
+            key={key}
+            title={title}
+            stats={stats}
+            accentClass={accent}
+          />
+        );
+      })}
 
-        <Card className="card-industrial">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Disponíveis</CardTitle>
-            <Package className="h-4 w-4 text-success" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold font-mono text-success">{stats.disponiveis}</div>
-          </CardContent>
-        </Card>
+      {/* Show all blocks even if empty, but collapsed */}
+      {categoryBlocks.every(({ key }) => !statsByCategory[key] || statsByCategory[key].total === 0) && (
+        <p className="text-muted-foreground text-center py-4">Nenhum item cadastrado ainda.</p>
+      )}
 
-        <Card className="card-industrial">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Em Uso</CardTitle>
-            <Wrench className="h-4 w-4 text-info" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold font-mono text-info">{stats.emUso}</div>
-          </CardContent>
-        </Card>
-
-        <Card className="card-industrial">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Em Calibração</CardTitle>
-            <Calendar className="h-4 w-4 text-warning" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold font-mono text-warning">{stats.emCalibracao || 0}</div>
-          </CardContent>
-        </Card>
-
-        <Card className="card-industrial">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Em Manutenção</CardTitle>
-            <Settings className="h-4 w-4 text-orange-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold font-mono text-orange-500">{stats.emManutencao || 0}</div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Backup Card & Alerts */}
+      {/* Backup */}
       <div className="grid gap-4 md:grid-cols-2">
         <Card className={`card-industrial border-l-4 ${backupStatus.urgent ? 'border-l-destructive' : 'border-l-success'}`}>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
@@ -127,7 +99,6 @@ export default function Dashboard() {
             </Button>
           </CardContent>
         </Card>
-
       </div>
 
       {/* Last Exchanges */}
