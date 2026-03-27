@@ -40,7 +40,7 @@ const STORAGE_KEYS = {
 // Configuração padrão do sistema
 const DEFAULT_CONFIG: AppConfig = {
   versaoSistema: '1.0.0',
-  timeoutMinutos: 15,
+  timeoutMinutos: 40,
   backupAutomaticoAtivo: false,
   backupFrequenciaDias: 7,
   primeiroAcessoMostrado: false,
