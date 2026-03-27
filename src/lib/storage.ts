@@ -1011,7 +1011,6 @@ export function restoreBackup(backup: BackupData, mode: 'replace' | 'merge'): vo
 
 export function getInstrumentStats() {
   const instruments = getInstruments();
-  const calibrations = getCalibrations();
   const now = new Date();
   
   let total = instruments.length;
@@ -1045,7 +1044,7 @@ export function getInstrumentStats() {
           }
         }
       } else {
-        calibracoesVencidas++; // Nunca calibrado
+        calibracoesVencidas++;
       }
     }
   });
@@ -1060,6 +1059,42 @@ export function getInstrumentStats() {
     calibracoesVencidas,
     calibracoesProximas,
   };
+}
+
+export interface CategoryStats {
+  total: number;
+  disponiveis: number;
+  emUso: number;
+  emCalibracao: number;
+  emManutencao: number;
+}
+
+export function getStatsByCategory(): Record<string, CategoryStats> {
+  const instruments = getInstruments();
+  const categories = ['instrumento', 'balanca', 'amperimetro'];
+  const result: Record<string, CategoryStats> = {};
+
+  categories.forEach(cat => {
+    result[cat] = { total: 0, disponiveis: 0, emUso: 0, emCalibracao: 0, emManutencao: 0 };
+  });
+
+  instruments.forEach(inst => {
+    if (inst.status === 'inativo' || inst.status === 'descartado') return;
+    if (inst.deletado || inst.oculto) return;
+    const cat = inst.categoriaItem || 'instrumento';
+    if (!result[cat]) {
+      result[cat] = { total: 0, disponiveis: 0, emUso: 0, emCalibracao: 0, emManutencao: 0 };
+    }
+    result[cat].total++;
+    switch (inst.status) {
+      case 'disponivel': result[cat].disponiveis++; break;
+      case 'em_uso': result[cat].emUso++; break;
+      case 'calibracao': result[cat].emCalibracao++; break;
+      case 'manutencao': result[cat].emManutencao++; break;
+    }
+  });
+
+  return result;
 }
 
 export function getDaysSinceLastBackup(): number | null {
