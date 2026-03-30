@@ -2,7 +2,7 @@
 // Atualizar aqui a cada release
 
 export const APP_NAME = "SGI Metrologia";
-export const APP_VERSION = "1.8.1";
+export const APP_VERSION = "1.8.3";
 export const BUILD_DATE = "2026-03-27";
 
 // Changelog das últimas versões (máximo 5 itens)
