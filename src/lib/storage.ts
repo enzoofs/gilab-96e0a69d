@@ -416,7 +416,8 @@ export function addLogEvent(params: AddLogEventParams): void {
 // ============= CONFIGURAÇÕES =============
 
 export function getConfig(): AppConfig {
-  return getFromStorage<AppConfig>(STORAGE_KEYS.CONFIG, DEFAULT_CONFIG);
+  const stored = getFromStorage<Partial<AppConfig>>(STORAGE_KEYS.CONFIG, {});
+  return { ...DEFAULT_CONFIG, ...stored };
 }
 
 export function saveConfig(config: AppConfig): void {
