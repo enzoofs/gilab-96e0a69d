@@ -417,6 +417,10 @@ export function addLogEvent(params: AddLogEventParams): void {
 
 export function getConfig(): AppConfig {
   const stored = getFromStorage<Partial<AppConfig>>(STORAGE_KEYS.CONFIG, {});
+  // Force-migrate: if stored timeout is old default (15), upgrade to new default (40)
+  if (stored.timeoutMinutos && stored.timeoutMinutos <= 15) {
+    stored.timeoutMinutos = DEFAULT_CONFIG.timeoutMinutos;
+  }
   return { ...DEFAULT_CONFIG, ...stored };
 }
 
