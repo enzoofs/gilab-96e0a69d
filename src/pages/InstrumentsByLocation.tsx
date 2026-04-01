@@ -175,7 +175,7 @@ export default function InstrumentsByLocationPage() {
             dataCriacao: '',
             dataAtualizacao: '',
           } as Location,
-          instruments: noLocationInstruments.sort((a, b) => a.tag.localeCompare(b.tag)),
+          instruments: noLocationInstruments.sort((a, b) => naturalCompare(a.tag, b.tag)),
         });
       }
     }

@@ -281,6 +281,10 @@ function ExecuteAuditView({ sessionId, user, onBack }: {
       }
       map.get(item.localId)!.items.push(item);
     });
+    // Sort items within each group by instrument code naturally
+    map.forEach(group => {
+      group.items.sort((a, b) => naturalCompare(a.instrumentoCodigo, b.instrumentoCodigo));
+    });
     return Array.from(map.entries()).sort((a, b) => a[1].localNome.localeCompare(b[1].localNome));
   }, [items]);
 

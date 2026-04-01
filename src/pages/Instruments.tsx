@@ -156,7 +156,7 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
         (instrument.faixa && instrument.faixa.toLowerCase().includes(searchTerm.toLowerCase()));
       
       return matchLocal && matchStatus && matchTipo && matchFaixa && matchCalibracao && matchSearch;
-    });
+    }).sort((a, b) => naturalCompare(a.tag, b.tag));
   }, [instrumentsWithCalibration, filterLocal, filterStatus, filterTipo, filterFaixa, filterCalibracao, searchTerm]);
 
   const refreshInstruments = () => {
