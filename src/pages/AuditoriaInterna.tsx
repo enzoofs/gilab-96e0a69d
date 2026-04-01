@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback } from 'react';
+import { naturalCompare } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import {
   getAuditSessions,

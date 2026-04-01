@@ -1,4 +1,5 @@
 import { useState, useMemo } from 'react';
+import { naturalCompare } from '@/lib/utils';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { getInstruments, getLocations, getInstrumentTypes, addInstrument, updateInstrument, deleteInstrument, generateId, addLog, getLocationById, getInstrumentTypeById, getOpenMaintenanceByInstrument, getCalibrationsByInstrument, getMovementsByInstrument, getMaintenanceRecordsByInstrument, getExchangesByInstrument } from '@/lib/storage';
