@@ -158,7 +158,7 @@ export default function InstrumentsByLocationPage() {
       if (hideEmptyLocations && locationInstruments.length === 0) continue;
       groups.push({
         location,
-        instruments: locationInstruments.sort((a, b) => a.tag.localeCompare(b.tag)),
+        instruments: locationInstruments.sort((a, b) => naturalCompare(a.tag, b.tag)),
       });
     }
 
