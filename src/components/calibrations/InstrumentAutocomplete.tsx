@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { naturalCompare } from '@/lib/utils';
 import { CheckCircle2, XCircle, Search } from 'lucide-react';
 import type { Instrument } from '@/types';
 
@@ -43,6 +44,7 @@ export default function InstrumentAutocomplete({ instruments, selectedId, onSele
     const q = normalize(query);
     return availableInstruments
       .filter(i => normalize(i.tag).includes(q) || normalize(i.nome).includes(q))
+      .sort((a, b) => naturalCompare(a.tag, b.tag))
       .slice(0, 20);
   }, [query, selectedId, availableInstruments]);
 

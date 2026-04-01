@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
+import { naturalCompare } from '@/lib/utils';
 import { getInstruments, getLocations, getInstrumentTypeById, getLocationById } from '@/lib/storage';
 import { getCalibrationInfo, CALIBRATION_STATUS_CONFIG } from '@/lib/calibration';
 import type { Instrument, Location, InstrumentStatus, ItemCategory, LocationType } from '@/types';
@@ -158,7 +159,7 @@ export default function InstrumentsByLocationPage() {
       if (hideEmptyLocations && locationInstruments.length === 0) continue;
       groups.push({
         location,
-        instruments: locationInstruments.sort((a, b) => a.tag.localeCompare(b.tag)),
+        instruments: locationInstruments.sort((a, b) => naturalCompare(a.tag, b.tag)),
       });
     }
 
@@ -175,7 +176,7 @@ export default function InstrumentsByLocationPage() {
             dataCriacao: '',
             dataAtualizacao: '',
           } as Location,
-          instruments: noLocationInstruments.sort((a, b) => a.tag.localeCompare(b.tag)),
+          instruments: noLocationInstruments.sort((a, b) => naturalCompare(a.tag, b.tag)),
         });
       }
     }
