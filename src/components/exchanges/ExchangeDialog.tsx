@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
+import { naturalCompare } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { getInstruments, getLocations, getInstrumentByTag } from '@/lib/storage';
 import { executeExchange } from '@/lib/exchanges';
