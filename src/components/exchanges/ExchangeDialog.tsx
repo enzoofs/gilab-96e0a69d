@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
+import { naturalCompare } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { getInstruments, getLocations, getInstrumentByTag } from '@/lib/storage';
 import { executeExchange } from '@/lib/exchanges';
@@ -64,6 +65,7 @@ export default function ExchangeDialog({
         i.status === 'disponivel' &&
         i.tag.toUpperCase().includes(instrumentoEntraCodigo.toUpperCase())
       )
+      .sort((a, b) => naturalCompare(a.tag, b.tag))
       .slice(0, 10);
   }, [instruments, instrumentoEntraCodigo, instrumentoEntraStatus]);
   useEffect(() => {
