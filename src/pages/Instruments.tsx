@@ -580,6 +580,10 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
                 <Upload className="w-4 h-4 mr-2" />
                 Importar
               </Button>
+              <Button variant="outline" onClick={handleExportXLSX}>
+                <Download className="w-4 h-4 mr-2" />
+                Exportar
+              </Button>
               <Button variant="outline" onClick={() => setIsExchangeDialogOpen(true)}>
                 <ArrowLeftRight className="w-4 h-4 mr-2" />
                 Efetuar Troca
