@@ -2,17 +2,16 @@
 // Atualizar aqui a cada release
 
 export const APP_NAME = "SGI Metrologia";
-export const APP_VERSION = "1.8.4";
-export const BUILD_DATE = "2026-04-01";
+export const APP_VERSION = "1.8.5";
+export const BUILD_DATE = "2026-04-06";
 
 // Changelog das últimas versões (máximo 5 itens)
 export const CHANGELOG = [
+  "1.8.5 - Exportação de dados da tabela para XLSX respeitando filtros e módulo ativo",
   "1.8.4 - Ordenação padrão por código (TAG) alfanumérica natural em todas as listas",
   "1.8.0 - Dashboard separado por categoria: Instrumentos, Balanças e Amperímetros com métricas independentes",
   "1.7.4 - Autocomplete com busca por código/nome na seleção de instrumento em Nova Calibração",
   "1.7.3 - Novo status 'Descartado' para instrumentos removidos definitivamente do uso",
-  "1.7.1 - Modal de backup obrigatório na expiração de sessão; Destino 'Inativo' na troca de instrumentos",
-  "1.7.0 - Modo Auditoria Interna: rodadas por máquina, conferência física, ações corretivas, impressão A4, backup integrado",
 ];
 
 // Helper para exibir versão formatada

@@ -16,7 +16,8 @@ import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
-import { Plus, Pencil, Package, Eye, ArrowLeftRight, Upload, EyeOff, RotateCcw, Trash2 } from 'lucide-react';
+import { Plus, Pencil, Package, Eye, ArrowLeftRight, Upload, Download, EyeOff, RotateCcw, Trash2 } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Switch } from '@/components/ui/switch';
 import ExchangeDialog from '@/components/exchanges/ExchangeDialog';
@@ -515,6 +516,55 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
     return tipo?.nome || '-';
   };
 
+  const handleExportXLSX = () => {
+    const STATUS_LABELS: Record<string, string> = {
+      disponivel: 'Disponível', em_uso: 'Em Uso', calibracao: 'Calibração',
+      manutencao: 'Manutenção', inativo: 'Inativo', descartado: 'Descartado',
+    };
+    const CAL_STATUS_LABELS: Record<string, string> = {
+      valida: 'Válida', vence_em_breve: 'Vence em breve', vencida: 'Vencida',
+      nao_conforme: 'Não conforme', sem_calibracao: 'Sem calibração',
+    };
+
+    const rows = filteredInstruments.map(inst => ({
+      'Código': inst.tag,
+      'Nome': inst.nome,
+      'Tipo': getTypeName(inst.tipoInstrumentoId),
+      'Faixa': inst.faixa || '',
+      'Unidade': inst.unidadeMedicao || '',
+      'Local Atual': getLocationName(inst.localAtualId),
+      'Status': STATUS_LABELS[inst.status] || inst.status,
+      'Fabricante': inst.fabricante || '',
+      'Tecnologia': inst.tecnologia === 'digital' ? 'Digital' : inst.tecnologia === 'analogico' ? 'Analógico' : '',
+      'Última Calibração': inst.calibrationInfo.ultimaCalibracao
+        ? format(parseISO(inst.calibrationInfo.ultimaCalibracao), 'dd/MM/yyyy', { locale: ptBR }) : '',
+      'Vencimento': inst.calibrationInfo.dataVencimento
+        ? format(parseISO(inst.calibrationInfo.dataVencimento), 'dd/MM/yyyy', { locale: ptBR }) : '',
+      'Status Calibração': CAL_STATUS_LABELS[inst.calibrationInfo.status] || '',
+      'Observações': inst.observacoes || '',
+      'ID': inst.id,
+      'Tipo ID': inst.tipoInstrumentoId || '',
+      'Oculto': inst.oculto ? 'Sim' : 'Não',
+      'Excluído': inst.deletado ? 'Sim' : 'Não',
+      'Data Criação': inst.dataCriacao ? format(parseISO(inst.dataCriacao), 'dd/MM/yyyy HH:mm', { locale: ptBR }) : '',
+      'Data Atualização': inst.dataAtualizacao ? format(parseISO(inst.dataAtualizacao), 'dd/MM/yyyy HH:mm', { locale: ptBR }) : '',
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, config.title);
+
+    const filePrefix: Record<string, string> = {
+      instrumento: 'instrumentos', balanca: 'balancas',
+      amperimetro: 'amperimetros', maquina: 'maquinas',
+    };
+    const dateStr = format(new Date(), 'yyyy-MM-dd');
+    XLSX.writeFile(wb, `${filePrefix[categoriaItem] || 'dados'}_${dateStr}.xlsx`);
+
+    addLog('dados_exportados', `Exportação XLSX de ${config.plural}: ${rows.length} registros`, user?.nome || '', user?.id || '');
+    toast.success(`${rows.length} ${config.plural} exportados com sucesso`);
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -529,6 +579,10 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
               <Button variant="outline" onClick={() => setIsImportDialogOpen(true)}>
                 <Upload className="w-4 h-4 mr-2" />
                 Importar
+              </Button>
+              <Button variant="outline" onClick={handleExportXLSX}>
+                <Download className="w-4 h-4 mr-2" />
+                Exportar
               </Button>
               <Button variant="outline" onClick={() => setIsExchangeDialogOpen(true)}>
                 <ArrowLeftRight className="w-4 h-4 mr-2" />
