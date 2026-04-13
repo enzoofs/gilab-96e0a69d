@@ -61,7 +61,7 @@ export default function CalibrationsPage() {
   const [filterVencimento, setFilterVencimento] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
 
-  // Form state - sem dataVencimento (será calculado)
+  // Form state - sem dataVencimento e sem EMA (serão obtidos do tipo)
   const [formData, setFormData] = useState({
     instrumentoId: '',
     laboratorio: '',
@@ -69,19 +69,20 @@ export default function CalibrationsPage() {
     dataCalibracao: undefined as Date | undefined,
     erro: '',
     incerteza: '',
-    ema: '',
     observacoes: '',
     custo: '',
   });
 
-  // Periodicidade do instrumento selecionado
-  const selectedInstrumentPeriodicity = useMemo(() => {
+  // Tipo do instrumento selecionado (periodicidade + EMA)
+  const selectedInstrumentType = useMemo(() => {
     if (!formData.instrumentoId) return null;
     const instrument = getInstrumentById(formData.instrumentoId);
     if (!instrument?.tipoInstrumentoId) return null;
-    const tipo = getInstrumentTypeById(instrument.tipoInstrumentoId);
-    return tipo?.periodicidadeCalibracaoMeses || null;
+    return getInstrumentTypeById(instrument.tipoInstrumentoId) || null;
   }, [formData.instrumentoId]);
+
+  const selectedInstrumentPeriodicity = selectedInstrumentType?.periodicidadeCalibracaoMeses || null;
+  const selectedInstrumentEMA = selectedInstrumentType?.erroMaximoAdmissivel ?? null;
 
   // Data de vencimento calculada (último dia do mês após período)
   const calculatedVencimento = useMemo(() => {
@@ -89,18 +90,18 @@ export default function CalibrationsPage() {
     return calculateExpirationDate(formData.dataCalibracao, selectedInstrumentPeriodicity);
   }, [formData.dataCalibracao, selectedInstrumentPeriodicity]);
 
-  // Cálculo automático de conformidade
+  // Cálculo automático de conformidade usando EMA do tipo
   const conformidadeCalculada = useMemo(() => {
     const erro = parseFloat(formData.erro);
     const incerteza = parseFloat(formData.incerteza);
-    const ema = parseFloat(formData.ema);
+    const ema = selectedInstrumentEMA;
     
-    if (isNaN(erro) || isNaN(incerteza) || isNaN(ema) || ema <= 0) {
+    if (isNaN(erro) || isNaN(incerteza) || ema == null || ema <= 0) {
       return null;
     }
     
     return calculateConformity(erro, incerteza, ema);
-  }, [formData.erro, formData.incerteza, formData.ema]);
+  }, [formData.erro, formData.incerteza, selectedInstrumentEMA]);
 
   const canEdit = user?.perfil === 'admin' || user?.perfil === 'operador';
 
@@ -166,7 +167,6 @@ export default function CalibrationsPage() {
       dataCalibracao: undefined,
       erro: '',
       incerteza: '',
-      ema: '',
       observacoes: '',
       custo: '',
     });
@@ -187,7 +187,6 @@ export default function CalibrationsPage() {
       dataCalibracao: calibration.dataCalibracao ? parseISO(calibration.dataCalibracao) : undefined,
       erro: calibration.erro?.toString() || '',
       incerteza: calibration.incerteza?.toString() || '',
-      ema: calibration.ema?.toString() || '',
       observacoes: calibration.observacoes || '',
       custo: calibration.custo?.toString() || '',
     });
@@ -227,19 +226,17 @@ export default function CalibrationsPage() {
 
     const erro = parseFloat(formData.erro);
     const incerteza = parseFloat(formData.incerteza);
-    const ema = parseFloat(formData.ema);
-
-    // Se todos os dados metrológicos foram informados, validar
-    if (formData.erro || formData.incerteza || formData.ema) {
-      if (isNaN(ema) || ema <= 0) {
-        toast.error('EMA (Erro Máximo Admissível) deve ser informado e maior que zero');
-        return;
-      }
+    
+    // Obter EMA do tipo do instrumento
+    const ema = tipo.erroMaximoAdmissivel;
+    if (ema == null || ema <= 0) {
+      toast.error('O tipo do instrumento não possui EMA configurado. Configure o EMA em Tipos de Instrumento.');
+      return;
     }
 
     // Calcular resultado
     let resultado: CalibrationResult = 'conforme';
-    if (!isNaN(erro) && !isNaN(incerteza) && !isNaN(ema)) {
+    if (!isNaN(erro) && !isNaN(incerteza)) {
       resultado = calculateConformity(erro, incerteza, ema);
     }
 
@@ -675,7 +672,7 @@ export default function CalibrationsPage() {
                 Dados Metrológicos
               </h4>
               <p className="text-xs text-muted-foreground">
-                Preencha para cálculo automático de conformidade: |Erro| + Incerteza ≤ EMA
+                Cálculo automático: |Erro| + Incerteza ≤ EMA (obtido do tipo do instrumento)
               </p>
               
               <div className="grid grid-cols-3 gap-3">
@@ -704,16 +701,13 @@ export default function CalibrationsPage() {
                   />
                 </div>
                 <div>
-                  <Label htmlFor="ema">EMA</Label>
-                  <Input
-                    id="ema"
-                    type="number"
-                    step="0.001"
-                    value={formData.ema}
-                    onChange={(e) => setFormData(prev => ({ ...prev, ema: e.target.value }))}
-                    placeholder="0.000"
-                    className="font-mono"
-                  />
+                  <Label>EMA (do tipo)</Label>
+                  <div className="h-10 flex items-center px-3 rounded-md border border-input bg-muted font-mono text-sm">
+                    {selectedInstrumentEMA != null ? selectedInstrumentEMA : '—'}
+                  </div>
+                  {selectedInstrumentEMA == null && formData.instrumentoId && (
+                    <p className="text-xs text-destructive mt-1">Tipo sem EMA configurado</p>
+                  )}
                 </div>
               </div>
 
