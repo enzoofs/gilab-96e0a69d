@@ -252,7 +252,7 @@ export default function CalibrationsPage() {
         dataVencimento: dataVencimento.toISOString(), // Recalculado
         erro: isNaN(erro) ? undefined : erro,
         incerteza: isNaN(incerteza) ? undefined : incerteza,
-        ema: isNaN(ema) ? undefined : ema,
+        ema,
         resultado,
         observacoes: formData.observacoes.trim() || undefined,
         custo: formData.custo ? parseFloat(formData.custo) : undefined,
@@ -271,7 +271,7 @@ export default function CalibrationsPage() {
         dataVencimento: dataVencimento.toISOString(),
         erro: isNaN(erro) ? undefined : erro,
         incerteza: isNaN(incerteza) ? undefined : incerteza,
-        ema: isNaN(ema) ? undefined : ema,
+        ema,
         resultado,
         observacoes: formData.observacoes.trim() || undefined,
         custo: formData.custo ? parseFloat(formData.custo) : undefined,
