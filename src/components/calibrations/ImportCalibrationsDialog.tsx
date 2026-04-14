@@ -412,6 +412,30 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
     toast.success('Modelo baixado com sucesso!');
   };
 
+  const handleExportErrors = () => {
+    const invalidData = parsedData.filter(p => !p.valid);
+    if (invalidData.length === 0) return;
+
+    const rows = [
+      ['Linha', 'Código', 'Data Calibração', 'Erro', 'Incerteza', 'Motivo do Erro'],
+      ...invalidData.map(item => [
+        item.rowNumber,
+        item.codigo || '',
+        item.dataCalibracao ? formatDate(item.dataCalibracao) : '',
+        item.erro !== null ? item.erro : '',
+        item.incerteza !== null ? item.incerteza : '',
+        item.error || '',
+      ]),
+    ];
+
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Erros');
+    const dateStr = format(new Date(), 'yyyy-MM-dd');
+    XLSX.writeFile(wb, `erros_importacao_calibracoes_${dateStr}.xlsx`);
+    toast.success(`${invalidData.length} erro(s) exportado(s)`);
+  };
+
   const handleClose = () => {
     resetState();
     onOpenChange(false);
@@ -585,93 +609,138 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
                 </Alert>
 
                 <ScrollArea className="flex-1 border rounded-md">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-12">Linha</TableHead>
-                        <TableHead className="w-12">Status</TableHead>
-                        <TableHead>Código</TableHead>
-                        <TableHead>Data Cal.</TableHead>
-                        <TableHead>Vencimento</TableHead>
-                        <TableHead className="text-right">Erro</TableHead>
-                        <TableHead className="text-right">Incerteza</TableHead>
-                        <TableHead className="text-right">EMA</TableHead>
-                        <TableHead>Resultado</TableHead>
-                        <TableHead>Laboratório</TableHead>
-                        <TableHead>Certificado</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {parsedData.map((item, index) => (
-                        <TableRow 
-                          key={index} 
-                          className={!item.valid ? 'bg-red-50 dark:bg-red-950/20' : item.warning ? 'bg-yellow-50 dark:bg-yellow-950/20' : ''}
-                        >
-                          <TableCell className="font-mono text-xs">{item.rowNumber}</TableCell>
-                          <TableCell>
-                            {item.valid ? (
-                              <CheckCircle2 className="w-4 h-4 text-green-600" />
-                            ) : (
-                              <X className="w-4 h-4 text-red-600" />
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex flex-col">
-                              <span className="font-medium">{item.codigo}</span>
-                              {item.instrumentoNome && (
-                                <span className="text-xs text-muted-foreground">{item.instrumentoNome}</span>
-                              )}
-                              {item.error && (
-                                <span className="text-xs text-red-600">{item.error}</span>
-                              )}
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-sm">
-                            {item.dataCalibracao ? formatDate(item.dataCalibracao) : '-'}
-                          </TableCell>
-                          <TableCell className="text-sm">
-                            {item.dataVencimento ? (
-                              <span className="text-green-600 font-medium">
-                                {formatDate(item.dataVencimento)}
-                                {item.periodicidadeMeses && (
-                                  <span className="text-xs text-muted-foreground ml-1">
-                                    (+{item.periodicidadeMeses}m)
-                                  </span>
-                                )}
-                              </span>
-                            ) : (
-                              <span className="text-muted-foreground">-</span>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-right font-mono text-sm">
-                            {item.erro !== null ? item.erro : '-'}
-                          </TableCell>
-                          <TableCell className="text-right font-mono text-sm">
-                            {item.incerteza !== null ? item.incerteza : '-'}
-                          </TableCell>
-                          <TableCell className="text-right font-mono text-sm">
-                            {item.ema !== null ? item.ema : '-'}
-                          </TableCell>
-                          <TableCell>
-                            {item.resultadoCalculado === 'conforme' ? (
-                              <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">
-                                Conforme
-                              </Badge>
-                            ) : item.resultadoCalculado === 'nao_conforme' ? (
-                              <Badge className="bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400">
-                                Não conforme
-                              </Badge>
-                            ) : (
-                              <span className="text-muted-foreground">-</span>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-sm">{item.laboratorio || '-'}</TableCell>
-                          <TableCell className="text-sm font-mono">{item.certificado || '-'}</TableCell>
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="w-12 whitespace-nowrap">Linha</TableHead>
+                          <TableHead className="w-12 whitespace-nowrap">Status</TableHead>
+                          <TableHead className="whitespace-nowrap">Código</TableHead>
+                          <TableHead className="whitespace-nowrap">Data Cal.</TableHead>
+                          <TableHead className="whitespace-nowrap">Vencimento</TableHead>
+                          <TableHead className="text-right whitespace-nowrap">Erro</TableHead>
+                          <TableHead className="text-right whitespace-nowrap">Incerteza</TableHead>
+                          <TableHead className="text-right whitespace-nowrap">EMA</TableHead>
+                          <TableHead className="whitespace-nowrap">Resultado</TableHead>
+                          <TableHead className="whitespace-nowrap">Laboratório</TableHead>
+                          <TableHead className="whitespace-nowrap">Certificado</TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                      </TableHeader>
+                      <TableBody>
+                        {parsedData.filter(p => p.valid).map((item, index) => (
+                          <TableRow 
+                            key={index} 
+                            className={item.warning ? 'bg-yellow-50 dark:bg-yellow-950/20' : ''}
+                          >
+                            <TableCell className="font-mono text-xs">{item.rowNumber}</TableCell>
+                            <TableCell>
+                              <CheckCircle2 className="w-4 h-4 text-green-600" />
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex flex-col">
+                                <span className="font-medium whitespace-nowrap">{item.codigo}</span>
+                                {item.instrumentoNome && (
+                                  <span className="text-xs text-muted-foreground whitespace-nowrap">{item.instrumentoNome}</span>
+                                )}
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-sm whitespace-nowrap">
+                              {item.dataCalibracao ? formatDate(item.dataCalibracao) : '-'}
+                            </TableCell>
+                            <TableCell className="text-sm whitespace-nowrap">
+                              {item.dataVencimento ? (
+                                <span className="text-green-600 font-medium">
+                                  {formatDate(item.dataVencimento)}
+                                  {item.periodicidadeMeses && (
+                                    <span className="text-xs text-muted-foreground ml-1">
+                                      (+{item.periodicidadeMeses}m)
+                                    </span>
+                                  )}
+                                </span>
+                              ) : (
+                                <span className="text-muted-foreground">-</span>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right font-mono text-sm">
+                              {item.erro !== null ? item.erro : '-'}
+                            </TableCell>
+                            <TableCell className="text-right font-mono text-sm">
+                              {item.incerteza !== null ? item.incerteza : '-'}
+                            </TableCell>
+                            <TableCell className="text-right font-mono text-sm">
+                              {item.ema !== null ? item.ema : '-'}
+                            </TableCell>
+                            <TableCell>
+                              {item.resultadoCalculado === 'conforme' ? (
+                                <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">
+                                  Conforme
+                                </Badge>
+                              ) : item.resultadoCalculado === 'nao_conforme' ? (
+                                <Badge className="bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400">
+                                  Não conforme
+                                </Badge>
+                              ) : (
+                                <span className="text-muted-foreground">-</span>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-sm whitespace-nowrap">{item.laboratorio || '-'}</TableCell>
+                            <TableCell className="text-sm font-mono whitespace-nowrap">{item.certificado || '-'}</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
                 </ScrollArea>
+
+                {/* Painel detalhado de erros */}
+                {invalidCount > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <h4 className="font-medium text-sm text-destructive flex items-center gap-1">
+                        <AlertCircle className="w-4 h-4" />
+                        Detalhes das linhas inválidas ({invalidCount})
+                      </h4>
+                      <Button variant="outline" size="sm" onClick={handleExportErrors}>
+                        <Download className="w-4 h-4 mr-1" />
+                        Exportar erros
+                      </Button>
+                    </div>
+                    <div className="border border-destructive/30 rounded-md max-h-[250px] overflow-auto">
+                      <Table>
+                        <TableHeader className="sticky top-0 bg-background z-10">
+                          <TableRow>
+                            <TableHead className="whitespace-nowrap w-16">Linha</TableHead>
+                            <TableHead className="whitespace-nowrap">Código</TableHead>
+                            <TableHead className="whitespace-nowrap">Data Cal.</TableHead>
+                            <TableHead className="whitespace-nowrap text-right">Erro</TableHead>
+                            <TableHead className="whitespace-nowrap text-right">Incerteza</TableHead>
+                            <TableHead className="whitespace-nowrap min-w-[200px]">⚠️ Motivo</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {parsedData.filter(p => !p.valid).map((item, index) => (
+                            <TableRow key={index} className="bg-destructive/5">
+                              <TableCell className="font-mono text-xs">{item.rowNumber}</TableCell>
+                              <TableCell className="font-medium whitespace-nowrap">{item.codigo || '-'}</TableCell>
+                              <TableCell className="text-sm whitespace-nowrap">
+                                {item.dataCalibracao ? formatDate(item.dataCalibracao) : '-'}
+                              </TableCell>
+                              <TableCell className="text-right font-mono text-sm">
+                                {item.erro !== null ? item.erro : '-'}
+                              </TableCell>
+                              <TableCell className="text-right font-mono text-sm">
+                                {item.incerteza !== null ? item.incerteza : '-'}
+                              </TableCell>
+                              <TableCell className="text-sm text-destructive font-medium">
+                                ❌ {item.error}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </div>
+                )}
 
                 <DialogFooter className="gap-2">
                   <Button variant="outline" onClick={resetState}>
