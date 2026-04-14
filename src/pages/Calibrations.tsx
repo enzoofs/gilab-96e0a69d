@@ -59,6 +59,7 @@ export default function CalibrationsPage() {
   const [filterInstrumento, setFilterInstrumento] = useState<string>('all');
   const [filterResultado, setFilterResultado] = useState<string>('all');
   const [filterVencimento, setFilterVencimento] = useState<string>('all');
+  const [filterDataCalibracao, setFilterDataCalibracao] = useState<Date | undefined>(undefined);
   const [searchTerm, setSearchTerm] = useState('');
 
   // Form state - sem dataVencimento e sem EMA (serão obtidos do tipo)
@@ -144,16 +145,29 @@ export default function CalibrationsPage() {
         }
         
         const instrument = getInstrumentById(calibration.instrumentoId);
+        // Filtro por data da calibração
+        let matchDataCalibracao = true;
+        if (filterDataCalibracao) {
+          try {
+            const calDate = parseISO(calibration.dataCalibracao);
+            matchDataCalibracao = calDate.getFullYear() === filterDataCalibracao.getFullYear() &&
+              calDate.getMonth() === filterDataCalibracao.getMonth() &&
+              calDate.getDate() === filterDataCalibracao.getDate();
+          } catch {
+            matchDataCalibracao = false;
+          }
+        }
+
         const matchSearch = !searchTerm || 
           (instrument?.tag.toLowerCase().includes(searchTerm.toLowerCase())) ||
           (instrument?.nome.toLowerCase().includes(searchTerm.toLowerCase())) ||
           calibration.laboratorio.toLowerCase().includes(searchTerm.toLowerCase()) ||
           (calibration.numeroCertificado?.toLowerCase().includes(searchTerm.toLowerCase()));
         
-        return matchInstrumento && matchResultado && matchVencimento && matchSearch;
+        return matchInstrumento && matchResultado && matchVencimento && matchDataCalibracao && matchSearch;
       })
       .sort((a, b) => new Date(b.dataCalibracao).getTime() - new Date(a.dataCalibracao).getTime());
-  }, [calibrationsWithDays, filterInstrumento, filterResultado, filterVencimento, searchTerm]);
+  }, [calibrationsWithDays, filterInstrumento, filterResultado, filterVencimento, filterDataCalibracao, searchTerm]);
 
   const refreshCalibrations = () => {
     setCalibrations(getCalibrations());
