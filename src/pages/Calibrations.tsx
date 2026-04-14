@@ -403,7 +403,7 @@ export default function CalibrationsPage() {
 
       {/* Filters */}
       <div className="card-industrial p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <div>
             <Label className="text-xs text-muted-foreground">Buscar</Label>
             <Input
@@ -413,20 +413,37 @@ export default function CalibrationsPage() {
             />
           </div>
           <div>
-            <Label className="text-xs text-muted-foreground">Instrumento</Label>
-            <Select value={filterInstrumento} onValueChange={setFilterInstrumento}>
-              <SelectTrigger>
-                <SelectValue placeholder="Todos" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todos</SelectItem>
-                {instruments.map(instrument => (
-                  <SelectItem key={instrument.id} value={instrument.id}>
-                    {instrument.tag} - {instrument.nome}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label className="text-xs text-muted-foreground">Data da Calibração</Label>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  className={cn(
+                    "w-full justify-start text-left font-normal",
+                    !filterDataCalibracao && "text-muted-foreground"
+                  )}
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {filterDataCalibracao ? format(filterDataCalibracao, "dd/MM/yyyy", { locale: ptBR }) : "Todas as datas"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={filterDataCalibracao}
+                  onSelect={setFilterDataCalibracao}
+                  initialFocus
+                  className={cn("p-3 pointer-events-auto")}
+                />
+                {filterDataCalibracao && (
+                  <div className="p-2 border-t">
+                    <Button variant="ghost" size="sm" className="w-full" onClick={() => setFilterDataCalibracao(undefined)}>
+                      Limpar filtro
+                    </Button>
+                  </div>
+                )}
+              </PopoverContent>
+            </Popover>
           </div>
           <div>
             <Label className="text-xs text-muted-foreground">Resultado</Label>
@@ -456,8 +473,47 @@ export default function CalibrationsPage() {
               </SelectContent>
             </Select>
           </div>
+          <div>
+            <Label className="text-xs text-muted-foreground">Instrumento</Label>
+            <Select value={filterInstrumento} onValueChange={setFilterInstrumento}>
+              <SelectTrigger>
+                <SelectValue placeholder="Todos" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos</SelectItem>
+                {instruments.map(instrument => (
+                  <SelectItem key={instrument.id} value={instrument.id}>
+                    {instrument.tag} - {instrument.nome}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       </div>
+
+      {/* Summary banner when date filter is active */}
+      {filterDataCalibracao && (
+        <div className="card-industrial p-3">
+          <div className="flex items-center gap-3 text-sm">
+            <CalendarIcon className="w-4 h-4 text-primary" />
+            <span className="font-medium">
+              Calibrações em {format(filterDataCalibracao, "dd/MM/yyyy", { locale: ptBR })}:
+            </span>
+            <Badge variant="secondary">{filteredCalibrations.length} registros</Badge>
+            {filteredCalibrations.length > 0 && (
+              <>
+                <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">
+                  {filteredCalibrations.filter(c => c.resultado === 'conforme').length} conformes
+                </Badge>
+                <Badge className="bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400">
+                  {filteredCalibrations.filter(c => c.resultado === 'nao_conforme').length} não conformes
+                </Badge>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Table */}
       <div className="card-industrial overflow-x-auto">
