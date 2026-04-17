@@ -289,6 +289,7 @@ export default function InstrumentTypesPage() {
               <TableHead>Aplicável para</TableHead>
               <TableHead>Unidade</TableHead>
               <TableHead>Faixa</TableHead>
+              <TableHead>EMA</TableHead>
               <TableHead>Periodicidade</TableHead>
               <TableHead className="text-right">Ações</TableHead>
             </TableRow>
@@ -296,7 +297,7 @@ export default function InstrumentTypesPage() {
           <TableBody>
             {filteredTypes.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                   <Ruler className="w-8 h-8 mx-auto mb-2 opacity-50" />
                   Nenhum tipo cadastrado
                 </TableCell>
@@ -317,6 +318,15 @@ export default function InstrumentTypesPage() {
                   </TableCell>
                   <TableCell>{type.unidadeMedicao}</TableCell>
                   <TableCell className="max-w-[150px] truncate">{type.faixaTrabalho}</TableCell>
+                  <TableCell>
+                    {type.erroMaximoAdmissivel !== undefined && type.erroMaximoAdmissivel !== null ? (
+                      <span className="font-mono text-sm">
+                        ±{type.erroMaximoAdmissivel} {type.unidadeMedicao}
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">-</span>
+                    )}
+                  </TableCell>
                   <TableCell>
                     {type.periodicidadeCalibracaoMeses ? (
                       <span className="font-mono text-primary font-medium">
