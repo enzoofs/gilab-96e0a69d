@@ -13,7 +13,8 @@ import {
   getInstrumentTypeById
 } from '@/lib/storage';
 import { markBackupOutdated } from '@/lib/backupStatus';
-import { calculateConformity, CALIBRATION_STATUS_CONFIG, getCalibrationStatus, calculateExpirationDate } from '@/lib/calibration';
+import { calculateConformity, CALIBRATION_STATUS_CONFIG, getCalibrationStatus, calculateExpirationDate, isMesaInspecao, parseFaixaNumeric, calculateCriterioMesa, evaluateCriterioMesa } from '@/lib/calibration';
+import { getConfig } from '@/lib/storage';
 import type { Instrument, Calibration, CalibrationResult } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
