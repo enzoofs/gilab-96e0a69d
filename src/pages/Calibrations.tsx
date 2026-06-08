@@ -529,6 +529,7 @@ export default function CalibrationsPage() {
               <TableHead className="text-right">Incerteza</TableHead>
               <TableHead className="text-right">EMA</TableHead>
               <TableHead>Resultado</TableHead>
+              <TableHead>Critério Mesa</TableHead>
               <TableHead>Dias p/ Vencer</TableHead>
               <TableHead className="text-right">Ações</TableHead>
             </TableRow>
