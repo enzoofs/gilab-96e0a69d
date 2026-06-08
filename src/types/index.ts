@@ -324,7 +324,12 @@ export interface AppConfig {
   backupFrequenciaDias: number;
   ultimoBackup?: string;
   primeiroAcessoMostrado: boolean;
+  /** Limite do Critério da Mesa (mm/m). Aplica-se apenas a Mesas de Inspeção. */
+  limiteCriterioMesaMmPorM?: number;
 }
+
+// Resultado do Critério da Mesa (indicador interno - não altera resultado metrológico)
+export type CriterioMesaResult = 'conforme' | 'acima_limite';
 
 export interface BackupData {
   versao_sistema: string;
