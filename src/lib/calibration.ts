@@ -1,6 +1,6 @@
 // ============= FUNÇÕES DE CALIBRAÇÃO =============
 
-import type { Calibration, CalibrationStatus, CalibrationResult, CriterioMesaResult, InstrumentType, Instrument } from '@/types';
+import type { Calibration, CalibrationStatus, CalibrationResult, CriterioMesaResult, InstrumentType } from '@/types';
 import { getCalibrationsByInstrument } from './storage';
 import { addMonths, endOfMonth } from 'date-fns';
 
