@@ -44,6 +44,7 @@ const DEFAULT_CONFIG: AppConfig = {
   backupAutomaticoAtivo: false,
   backupFrequenciaDias: 7,
   primeiroAcessoMostrado: false,
+  limiteCriterioMesaMmPorM: 0.030,
 };
 
 // ============= FUNÇÕES AUXILIARES =============

@@ -31,6 +31,7 @@ import InstrumentsByLocationPage from "@/pages/InstrumentsByLocation";
 import InstrumentCountPage from "@/pages/InstrumentCount";
 import PainelLaboratorioPage from "@/pages/PainelLaboratorio";
 import AuditoriaInternaPage from "@/pages/AuditoriaInterna";
+import SettingsPage from "@/pages/Settings";
 import ForcePasswordChangeDialog from "@/components/auth/ForcePasswordChangeDialog";
 import { canPerformExchange } from "@/lib/auth";
 const queryClient = new QueryClient();
@@ -162,7 +163,7 @@ function AppRoutes() {
       <Route path="/auditoria" element={<ProtectedRoute operatorOnly><AuditoriaInternaPage /></ProtectedRoute>} />
       {/* Placeholder routes */}
       <Route path="/logs" element={<ProtectedRoute adminOnly><LogsPage /></ProtectedRoute>} />
-      <Route path="/configuracoes" element={<ProtectedRoute><div className="p-4"><h1 className="text-2xl font-bold">Configurações</h1><p className="text-muted-foreground">Em desenvolvimento...</p></div></ProtectedRoute>} />
+      <Route path="/configuracoes" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   );

@@ -13,7 +13,8 @@ import {
   getInstrumentTypeById
 } from '@/lib/storage';
 import { markBackupOutdated } from '@/lib/backupStatus';
-import { calculateConformity, CALIBRATION_STATUS_CONFIG, getCalibrationStatus, calculateExpirationDate } from '@/lib/calibration';
+import { calculateConformity, CALIBRATION_STATUS_CONFIG, getCalibrationStatus, calculateExpirationDate, isMesaInspecao, parseFaixaNumeric, calculateCriterioMesa, evaluateCriterioMesa } from '@/lib/calibration';
+import { getConfig } from '@/lib/storage';
 import type { Instrument, Calibration, CalibrationResult } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -528,6 +529,7 @@ export default function CalibrationsPage() {
               <TableHead className="text-right">Incerteza</TableHead>
               <TableHead className="text-right">EMA</TableHead>
               <TableHead>Resultado</TableHead>
+              <TableHead>Critério Mesa</TableHead>
               <TableHead>Dias p/ Vencer</TableHead>
               <TableHead className="text-right">Ações</TableHead>
             </TableRow>
@@ -535,7 +537,7 @@ export default function CalibrationsPage() {
           <TableBody>
             {filteredCalibrations.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={11} className="text-center py-8 text-muted-foreground">
                   <CalendarIcon className="w-8 h-8 mx-auto mb-2 opacity-50" />
                   Nenhuma calibração encontrada
                 </TableCell>
@@ -575,6 +577,27 @@ export default function CalibrationsPage() {
                       {normalizedEma != null ? normalizedEma : '-'}
                     </TableCell>
                     <TableCell>{displayResultado ? getResultBadge(displayResultado) : '-'}</TableCell>
+                    <TableCell>
+                      {(() => {
+                        const tipo = instrument?.tipoInstrumentoId ? getInstrumentTypeById(instrument.tipoInstrumentoId) : null;
+                        if (!isMesaInspecao(tipo)) return <span className="text-muted-foreground">—</span>;
+                        if (normalizedErro == null || normalizedIncerteza == null) return <span className="text-muted-foreground">—</span>;
+                        const faixaNum = parseFaixaNumeric(instrument?.faixa);
+                        if (!faixaNum) return <span className="text-muted-foreground">—</span>;
+                        const criterio = calculateCriterioMesa(normalizedErro, normalizedIncerteza, faixaNum)!;
+                        const limite = getConfig().limiteCriterioMesaMmPorM ?? 0.030;
+                        const res = evaluateCriterioMesa(criterio, limite);
+                        return res === 'conforme' ? (
+                          <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400" title={`${criterio.toFixed(4)} mm/m`}>
+                            ✓ Conforme
+                          </Badge>
+                        ) : (
+                          <Badge className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400" title={`${criterio.toFixed(4)} mm/m`}>
+                            ⚠ Acima
+                          </Badge>
+                        );
+                      })()}
+                    </TableCell>
                     <TableCell>{getDaysText(calibration.diasParaVencer)}</TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">

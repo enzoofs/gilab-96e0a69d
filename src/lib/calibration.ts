@@ -1,8 +1,55 @@
 // ============= FUNÇÕES DE CALIBRAÇÃO =============
 
-import type { Calibration, CalibrationStatus, CalibrationResult } from '@/types';
+import type { Calibration, CalibrationStatus, CalibrationResult, CriterioMesaResult, InstrumentType } from '@/types';
 import { getCalibrationsByInstrument } from './storage';
 import { addMonths, endOfMonth } from 'date-fns';
+
+// ============= CRITÉRIO DA MESA (Mesa de Inspeção) =============
+
+/**
+ * Verifica se um tipo é "Mesa de Inspeção" (case-insensitive, tolerante a acentos).
+ */
+export function isMesaInspecao(type?: InstrumentType | null): boolean {
+  if (!type?.nome) return false;
+  const normalized = type.nome
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+  return normalized.includes('mesa de inspecao') || normalized.includes('mesa inspecao');
+}
+
+/**
+ * Extrai um valor numérico da string de faixa (ex: "0-6 m" → 6, "6,0" → 6).
+ * Retorna o maior número encontrado (assume que representa a extensão da mesa).
+ */
+export function parseFaixaNumeric(faixa?: string | number | null): number | null {
+  if (faixa == null) return null;
+  if (typeof faixa === 'number') return faixa > 0 ? faixa : null;
+  const matches = String(faixa).replace(/,/g, '.').match(/-?\d+(\.\d+)?/g);
+  if (!matches || matches.length === 0) return null;
+  const numbers = matches.map(Number).filter(n => !isNaN(n) && n > 0);
+  if (numbers.length === 0) return null;
+  return Math.max(...numbers);
+}
+
+/**
+ * Calcula o Critério da Mesa = (|Erro| + Incerteza) / Faixa
+ * Retorna null se faixa inválida ou dados insuficientes.
+ */
+export function calculateCriterioMesa(erro: number, incerteza: number, faixa: number): number | null {
+  if (!faixa || faixa <= 0) return null;
+  const erroTotal = Math.abs(erro) + incerteza;
+  return erroTotal / faixa;
+}
+
+/**
+ * Avalia se o Critério da Mesa está dentro do limite configurado.
+ */
+export function evaluateCriterioMesa(criterio: number, limite: number): CriterioMesaResult {
+  return criterio <= limite ? 'conforme' : 'acima_limite';
+}
+
 
 /**
  * Calcula a data de vencimento da calibração.
