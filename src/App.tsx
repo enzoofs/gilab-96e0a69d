@@ -31,6 +31,7 @@ import InstrumentsByLocationPage from "@/pages/InstrumentsByLocation";
 import InstrumentCountPage from "@/pages/InstrumentCount";
 import PainelLaboratorioPage from "@/pages/PainelLaboratorio";
 import AuditoriaInternaPage from "@/pages/AuditoriaInterna";
+import SettingsPage from "@/pages/Settings";
 import ForcePasswordChangeDialog from "@/components/auth/ForcePasswordChangeDialog";
 import { canPerformExchange } from "@/lib/auth";
 const queryClient = new QueryClient();
