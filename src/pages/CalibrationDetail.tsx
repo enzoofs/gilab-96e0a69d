@@ -270,6 +270,70 @@ export default function CalibrationDetailPage() {
               </p>
             </div>
 
+            {/* CRITÉRIO DA MESA — exclusivo para Mesa de Inspeção */}
+            {(() => {
+              if (!isMesaInspecao(instrumentType)) return null;
+              if (normalizedErro == null || normalizedIncerteza == null) return null;
+              const faixaNum = parseFaixaNumeric(instrument?.faixa);
+              if (!faixaNum) {
+                return (
+                  <div className="border rounded-lg p-4 space-y-2 border-yellow-300 bg-yellow-50 dark:bg-yellow-900/10">
+                    <h4 className="font-medium text-sm">Critério da Mesa</h4>
+                    <p className="text-xs text-yellow-800 dark:text-yellow-400">
+                      Não foi possível calcular: faixa do instrumento inválida ou ausente.
+                    </p>
+                  </div>
+                );
+              }
+              const erroTotal = Math.abs(normalizedErro) + normalizedIncerteza;
+              const criterio = calculateCriterioMesa(normalizedErro, normalizedIncerteza, faixaNum)!;
+              const limite = getConfig().limiteCriterioMesaMmPorM ?? 0.030;
+              const resultado = evaluateCriterioMesa(criterio, limite);
+              const fmt = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 4 });
+              return (
+                <div className="border rounded-lg p-4 space-y-3">
+                  <h4 className="font-medium flex items-center gap-2 text-sm">
+                    <AlertTriangle className="w-4 h-4" />
+                    Critério da Mesa
+                    <Badge variant="outline" className="ml-2 text-[10px]">Indicador interno</Badge>
+                  </h4>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <p className="text-sm text-muted-foreground">Erro Total</p>
+                      <p className="font-mono font-medium">{fmt(erroTotal)} {instrument?.unidadeMedicao || 'mm'}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">Faixa</p>
+                      <p className="font-mono font-medium">{fmt(faixaNum)} m</p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">Critério Mesa</p>
+                      <p className="font-mono font-medium">{fmt(criterio)} mm/m</p>
+                    </div>
+                    <div>
+                      <p className="text-sm text-muted-foreground">Limite</p>
+                      <p className="font-mono font-medium">{fmt(limite)} mm/m</p>
+                    </div>
+                  </div>
+                  <div className="pt-2 border-t flex items-center justify-between">
+                    <span className="text-sm text-muted-foreground">Resultado</span>
+                    {resultado === 'conforme' ? (
+                      <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">
+                        <CheckCircle2 className="w-3 h-3 mr-1" /> Conforme
+                      </Badge>
+                    ) : (
+                      <Badge className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400">
+                        <AlertTriangle className="w-3 h-3 mr-1" /> Acima do Limite Interno
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground italic">
+                    Indicador complementar — não altera a aprovação metrológica oficial.
+                  </p>
+                </div>
+              );
+            })()}
+
             {/* Laboratório e Certificado */}
             {(calibration.laboratorio || calibration.numeroCertificado) && (
               <div className="border rounded-lg p-4 space-y-3">
