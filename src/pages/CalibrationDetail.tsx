@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { getCalibrations, getInstrumentById, getLocationById, getInstrumentTypeById } from '@/lib/storage';
-import { calculateConformity, getCalibrationStatus, CALIBRATION_STATUS_CONFIG } from '@/lib/calibration';
+import { getCalibrations, getInstrumentById, getLocationById, getInstrumentTypeById, getConfig } from '@/lib/storage';
+import { calculateConformity, getCalibrationStatus, CALIBRATION_STATUS_CONFIG, isMesaInspecao, parseFaixaNumeric, calculateCriterioMesa, evaluateCriterioMesa } from '@/lib/calibration';
 import type { Calibration, Instrument, InstrumentType, CalibrationResult } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
