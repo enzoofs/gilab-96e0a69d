@@ -18,7 +18,8 @@ import {
   getCalibrations
 } from '@/lib/storage';
 import { markBackupOutdated } from '@/lib/backupStatus';
-import { calculateConformity, calculateExpirationDate } from '@/lib/calibration';
+import { calculateConformity, calculateExpirationDate, buildCriterioMesaSnapshot } from '@/lib/calibration';
+import { getConfig } from '@/lib/storage';
 import type { Calibration, CalibrationResult } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
@@ -340,8 +341,20 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
 
     const calibrationsToSave: Calibration[] = [];
 
+    const limiteMesaAtual = getConfig().limiteCriterioMesaMmPorM ?? 0.030;
+
     for (const item of validData) {
       if (!item.instrumentoId || !item.dataVencimento) continue;
+
+      const inst = getInstrumentById(item.instrumentoId);
+      const tipo = inst?.tipoInstrumentoId ? getInstrumentTypeById(inst.tipoInstrumentoId) : null;
+      const criterioSnapshot = buildCriterioMesaSnapshot({
+        erro: item.erro,
+        incerteza: item.incerteza,
+        instrumentType: tipo,
+        faixa: inst?.faixa,
+        limite: limiteMesaAtual,
+      });
 
       const calibration: Calibration = {
         id: generateId(),
@@ -358,6 +371,11 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
         custo: item.custo,
         usuarioId: user.id,
         dataCriacao: now,
+        ...(criterioSnapshot ? {
+          criterioMesa: criterioSnapshot.criterioMesa,
+          limiteCriterioMesa: criterioSnapshot.limiteCriterioMesa,
+          criterioMesaConforme: criterioSnapshot.criterioMesaConforme,
+        } : {}),
       };
 
       calibrationsToSave.push(calibration);

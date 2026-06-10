@@ -4,7 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { getInstruments, getLocations, getInstrumentTypes, addInstrument, updateInstrument, deleteInstrument, generateId, addLog, getLocationById, getInstrumentTypeById, getOpenMaintenanceByInstrument, getCalibrationsByInstrument, getMovementsByInstrument, getMaintenanceRecordsByInstrument, getExchangesByInstrument } from '@/lib/storage';
 import { markBackupOutdated } from '@/lib/backupStatus';
-import { getCalibrationInfo, CALIBRATION_STATUS_CONFIG } from '@/lib/calibration';
+import { getCalibrationInfo, CALIBRATION_STATUS_CONFIG, isMesaInspecao, getCriterioMesaForDisplay } from '@/lib/calibration';
+import { getLastCalibration, getConfig } from '@/lib/storage';
 import type { Instrument, InstrumentType, InstrumentCategory, InstrumentStatus, Location, MeasurementUnit, InstrumentTechnology } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -110,6 +111,11 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
   const [filterTipo, setFilterTipo] = useState<string>('all');
   const [filterFaixa, setFilterFaixa] = useState<string>('all');
   const [filterCalibracao, setFilterCalibracao] = useState<string>('all');
+  const [filterCriterioMesa, setFilterCriterioMesa] = useState<string>(() => {
+    if (typeof window === 'undefined') return 'all';
+    const params = new URLSearchParams(window.location.search);
+    return params.get('criterioMesa') || 'all';
+  });
   const [searchTerm, setSearchTerm] = useState('');
 
   // Lista de faixas únicas para o filtro
@@ -145,6 +151,7 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
   }, [instruments]);
 
   const filteredInstruments = useMemo(() => {
+    const limiteAtual = getConfig().limiteCriterioMesaMmPorM ?? 0.030;
     return instrumentsWithCalibration.filter(instrument => {
       const matchLocal = filterLocal === 'all' || instrument.localAtualId === filterLocal;
       const matchStatus = filterStatus === 'all' || instrument.status === filterStatus;
@@ -156,10 +163,24 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
         instrument.tag.toLowerCase().includes(searchTerm.toLowerCase()) ||
         instrument.nome.toLowerCase().includes(searchTerm.toLowerCase()) ||
         (instrument.faixa && instrument.faixa.toLowerCase().includes(searchTerm.toLowerCase()));
-      
-      return matchLocal && matchStatus && matchTipo && matchFaixa && matchCalibracao && matchSearch;
+
+      let matchCriterioMesa = true;
+      if (filterCriterioMesa !== 'all') {
+        const tipo = instrument.tipoInstrumentoId ? getInstrumentTypeById(instrument.tipoInstrumentoId) : null;
+        if (!isMesaInspecao(tipo)) {
+          matchCriterioMesa = false;
+        } else {
+          const last = getLastCalibration(instrument.id);
+          const cm = last ? getCriterioMesaForDisplay({ calibration: last, instrumentType: tipo, faixa: instrument.faixa, limiteAtual }) : null;
+          if (filterCriterioMesa === 'conforme') matchCriterioMesa = !!cm?.conforme;
+          else if (filterCriterioMesa === 'acima') matchCriterioMesa = !!cm && !cm.conforme;
+          else matchCriterioMesa = false;
+        }
+      }
+
+      return matchLocal && matchStatus && matchTipo && matchFaixa && matchCalibracao && matchSearch && matchCriterioMesa;
     }).sort((a, b) => naturalCompare(a.tag, b.tag));
-  }, [instrumentsWithCalibration, filterLocal, filterStatus, filterTipo, filterFaixa, filterCalibracao, searchTerm]);
+  }, [instrumentsWithCalibration, filterLocal, filterStatus, filterTipo, filterFaixa, filterCalibracao, filterCriterioMesa, searchTerm]);
 
   const refreshInstruments = () => {
     const all = getInstruments().filter(i => (i.categoriaItem || 'instrumento') === categoriaItem);
@@ -704,6 +725,19 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
                 <SelectItem value="vencida">🔴 Vencida</SelectItem>
                 <SelectItem value="nao_conforme">❌ Não conforme</SelectItem>
                 <SelectItem value="sem_calibracao">⚪ Sem calibração</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label className="text-xs text-muted-foreground">Critério Mesa</Label>
+            <Select value={filterCriterioMesa} onValueChange={setFilterCriterioMesa}>
+              <SelectTrigger>
+                <SelectValue placeholder="Todos" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Todos</SelectItem>
+                <SelectItem value="conforme">🟢 Conforme</SelectItem>
+                <SelectItem value="acima">🟡 Acima do Limite</SelectItem>
               </SelectContent>
             </Select>
           </div>

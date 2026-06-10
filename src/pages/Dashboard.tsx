@@ -2,9 +2,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { getDaysSinceLastBackup, downloadBackup, getExchanges, getStatsByCategory } from '@/lib/storage';
+import { getDaysSinceLastBackup, downloadBackup, getExchanges, getStatsByCategory, getInstruments, getInstrumentTypeById, getLastCalibration, getConfig } from '@/lib/storage';
+import { isMesaInspecao, getCriterioMesaForDisplay } from '@/lib/calibration';
 import { useBackup } from '@/contexts/BackupContext';
-import { HardDrive, Plus, Calendar, ArrowRight, ArrowLeftRight } from 'lucide-react';
+import { HardDrive, Plus, Calendar, ArrowRight, ArrowLeftRight, Ruler } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useMemo } from 'react';
 import CategoryStatsBlock from '@/components/dashboard/CategoryStatsBlock';
@@ -16,6 +17,19 @@ export default function Dashboard() {
   const daysSinceBackup = getDaysSinceLastBackup();
 
   const statsByCategory = useMemo(() => getStatsByCategory(), []);
+
+  const mesasForaCriterio = useMemo(() => {
+    const limiteAtual = getConfig().limiteCriterioMesaMmPorM ?? 0.030;
+    return getInstruments().filter(inst => {
+      if (inst.oculto || inst.deletado || inst.status === 'inativo' || inst.status === 'descartado') return false;
+      const tipo = inst.tipoInstrumentoId ? getInstrumentTypeById(inst.tipoInstrumentoId) : null;
+      if (!isMesaInspecao(tipo)) return false;
+      const last = getLastCalibration(inst.id);
+      if (!last) return false;
+      const cm = getCriterioMesaForDisplay({ calibration: last, instrumentType: tipo, faixa: inst.faixa, limiteAtual });
+      return !!cm && !cm.conforme;
+    }).length;
+  }, []);
 
   const lastExchanges = useMemo(() => {
     const exchanges = getExchanges();
@@ -97,6 +111,26 @@ export default function Dashboard() {
               <HardDrive className="mr-2 h-4 w-4" />
               Fazer Backup Agora
             </Button>
+          </CardContent>
+        </Card>
+
+        <Card
+          className={`card-industrial border-l-4 ${mesasForaCriterio > 0 ? 'border-l-warning cursor-pointer' : 'border-l-muted'}`}
+          onClick={() => mesasForaCriterio > 0 && navigate('/instrumentos?criterioMesa=acima')}
+        >
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium flex items-center gap-2">
+              <Ruler className="h-4 w-4" />
+              📏 Mesas Fora do Critério
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            <p className="text-2xl font-bold">{mesasForaCriterio}</p>
+            <p className="text-xs text-muted-foreground">
+              {mesasForaCriterio === 0
+                ? 'Todas as mesas dentro do limite interno'
+                : 'Clique para ver lista filtrada'}
+            </p>
           </CardContent>
         </Card>
       </div>

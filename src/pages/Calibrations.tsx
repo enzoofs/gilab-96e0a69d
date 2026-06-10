@@ -13,7 +13,7 @@ import {
   getInstrumentTypeById
 } from '@/lib/storage';
 import { markBackupOutdated } from '@/lib/backupStatus';
-import { calculateConformity, CALIBRATION_STATUS_CONFIG, getCalibrationStatus, calculateExpirationDate, isMesaInspecao, parseFaixaNumeric, calculateCriterioMesa, evaluateCriterioMesa } from '@/lib/calibration';
+import { calculateConformity, CALIBRATION_STATUS_CONFIG, getCalibrationStatus, calculateExpirationDate, isMesaInspecao, parseFaixaNumeric, calculateCriterioMesa, evaluateCriterioMesa, buildCriterioMesaSnapshot, getCriterioMesaForDisplay } from '@/lib/calibration';
 import { getConfig } from '@/lib/storage';
 import type { Instrument, Calibration, CalibrationResult } from '@/types';
 import { Button } from '@/components/ui/button';
@@ -28,7 +28,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { toast } from 'sonner';
-import { Plus, Pencil, Trash2, Calendar as CalendarIcon, CheckCircle2, XCircle, AlertTriangle, AlertCircle, Upload, Eye, Search } from 'lucide-react';
+import { Plus, Pencil, Trash2, Calendar as CalendarIcon, CheckCircle2, XCircle, AlertTriangle, AlertCircle, Upload, Eye, Search, Download, Ruler } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import { format, parseISO, differenceInDays } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
@@ -257,6 +258,16 @@ export default function CalibrationsPage() {
 
     const now = new Date().toISOString();
 
+    // Snapshot do Critério da Mesa (apenas Mesas de Inspeção)
+    const limiteMesaAtual = getConfig().limiteCriterioMesaMmPorM ?? 0.030;
+    const criterioSnapshot = buildCriterioMesaSnapshot({
+      erro: isNaN(erro) ? null : erro,
+      incerteza: isNaN(incerteza) ? null : incerteza,
+      instrumentType: tipo,
+      faixa: instrument.faixa,
+      limite: limiteMesaAtual,
+    });
+
     if (editingCalibration) {
       // Editar - NÃO permite editar vencimento
       updateCalibration(editingCalibration.id, {
@@ -271,6 +282,9 @@ export default function CalibrationsPage() {
         resultado,
         observacoes: formData.observacoes.trim() || undefined,
         custo: formData.custo ? parseFloat(formData.custo) : undefined,
+        criterioMesa: criterioSnapshot?.criterioMesa,
+        limiteCriterioMesa: criterioSnapshot?.limiteCriterioMesa,
+        criterioMesaConforme: criterioSnapshot?.criterioMesaConforme,
       });
       addLog('calibracao_editada', `Calibração do instrumento "${instrument?.tag}" editada`, user?.nome || '', user?.id || '', formData.instrumentoId);
       markBackupOutdated();
@@ -292,6 +306,11 @@ export default function CalibrationsPage() {
         custo: formData.custo ? parseFloat(formData.custo) : undefined,
         usuarioId: user?.id || '',
         dataCriacao: now,
+        ...(criterioSnapshot ? {
+          criterioMesa: criterioSnapshot.criterioMesa,
+          limiteCriterioMesa: criterioSnapshot.limiteCriterioMesa,
+          criterioMesaConforme: criterioSnapshot.criterioMesaConforme,
+        } : {}),
       };
       addCalibration(newCalibration);
       addLog('calibracao_registrada', `Calibração do instrumento "${instrument?.tag}" registrada - Vencimento: ${format(dataVencimento, 'dd/MM/yyyy')} - Resultado: ${resultado === 'conforme' ? 'Conforme' : 'Não conforme'}`, user?.nome || '', user?.id || '', formData.instrumentoId);
@@ -386,7 +405,43 @@ export default function CalibrationsPage() {
           <h1 className="text-2xl font-bold">Calibrações</h1>
           <p className="text-muted-foreground">Gerencie as calibrações dos instrumentos</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
+          <Button variant="outline" onClick={() => {
+            const limiteAtual = getConfig().limiteCriterioMesaMmPorM ?? 0.030;
+            const rows: Record<string, unknown>[] = [];
+            instruments.forEach(inst => {
+              const tipo = inst.tipoInstrumentoId ? getInstrumentTypeById(inst.tipoInstrumentoId) : null;
+              if (!isMesaInspecao(tipo)) return;
+              const cals = calibrations
+                .filter(c => c.instrumentoId === inst.id)
+                .sort((a, b) => new Date(b.dataCalibracao).getTime() - new Date(a.dataCalibracao).getTime());
+              const last = cals[0];
+              const cm = last ? getCriterioMesaForDisplay({ calibration: last, instrumentType: tipo, faixa: inst.faixa, limiteAtual }) : null;
+              rows.push({
+                'Código': inst.tag,
+                'Descrição': inst.nome,
+                'Faixa': inst.faixa || '-',
+                'Última Calibração': last ? format(parseISO(last.dataCalibracao), 'dd/MM/yyyy') : '-',
+                'Erro': last?.erro ?? '-',
+                'Incerteza': last?.incerteza ?? '-',
+                'Critério Mesa (mm/m)': cm ? Number(cm.criterio.toFixed(4)) : '-',
+                'Limite (mm/m)': cm ? cm.limite : '-',
+                'Resultado': cm ? (cm.conforme ? 'Conforme' : 'Acima do Limite') : 'Sem dados',
+              });
+            });
+            if (rows.length === 0) {
+              toast.error('Nenhuma Mesa de Inspeção encontrada');
+              return;
+            }
+            const ws = XLSX.utils.json_to_sheet(rows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Mesas de Inspecao');
+            XLSX.writeFile(wb, `mesas_inspecao_${format(new Date(), 'yyyyMMdd_HHmm')}.xlsx`);
+            toast.success(`Relatório exportado: ${rows.length} mesa(s)`);
+          }}>
+            <Ruler className="w-4 h-4 mr-2" />
+            Relatório Mesas
+          </Button>
           {canEdit && (
             <>
               <Button variant="outline" onClick={() => setIsImportDialogOpen(true)}>
@@ -580,19 +635,21 @@ export default function CalibrationsPage() {
                     <TableCell>
                       {(() => {
                         const tipo = instrument?.tipoInstrumentoId ? getInstrumentTypeById(instrument.tipoInstrumentoId) : null;
-                        if (!isMesaInspecao(tipo)) return <span className="text-muted-foreground">—</span>;
-                        if (normalizedErro == null || normalizedIncerteza == null) return <span className="text-muted-foreground">—</span>;
-                        const faixaNum = parseFaixaNumeric(instrument?.faixa);
-                        if (!faixaNum) return <span className="text-muted-foreground">—</span>;
-                        const criterio = calculateCriterioMesa(normalizedErro, normalizedIncerteza, faixaNum)!;
-                        const limite = getConfig().limiteCriterioMesaMmPorM ?? 0.030;
-                        const res = evaluateCriterioMesa(criterio, limite);
-                        return res === 'conforme' ? (
-                          <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400" title={`${criterio.toFixed(4)} mm/m`}>
+                        const limiteAtual = getConfig().limiteCriterioMesaMmPorM ?? 0.030;
+                        const cm = getCriterioMesaForDisplay({
+                          calibration: { ...calibration, erro: normalizedErro, incerteza: normalizedIncerteza },
+                          instrumentType: tipo,
+                          faixa: instrument?.faixa,
+                          limiteAtual,
+                        });
+                        if (!cm) return <span className="text-muted-foreground">—</span>;
+                        const title = `${cm.criterio.toFixed(4)} mm/m (limite ${cm.limite}${cm.historico ? ' • histórico' : ''})`;
+                        return cm.conforme ? (
+                          <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400" title={title}>
                             ✓ Conforme
                           </Badge>
                         ) : (
-                          <Badge className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400" title={`${criterio.toFixed(4)} mm/m`}>
+                          <Badge className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400" title={title}>
                             ⚠ Acima
                           </Badge>
                         );

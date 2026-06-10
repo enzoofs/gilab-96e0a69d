@@ -50,6 +50,61 @@ export function evaluateCriterioMesa(criterio: number, limite: number): Criterio
   return criterio <= limite ? 'conforme' : 'acima_limite';
 }
 
+/**
+ * Calcula snapshot do Critério da Mesa para registrar na calibração.
+ * Retorna null se o instrumento não for Mesa de Inspeção ou se faltarem dados.
+ */
+export function buildCriterioMesaSnapshot(params: {
+  erro?: number | null;
+  incerteza?: number | null;
+  instrumentType?: InstrumentType | null;
+  faixa?: string | number | null;
+  limite: number;
+}): { criterioMesa: number; limiteCriterioMesa: number; criterioMesaConforme: boolean } | null {
+  const { erro, incerteza, instrumentType, faixa, limite } = params;
+  if (!isMesaInspecao(instrumentType)) return null;
+  if (erro == null || incerteza == null || isNaN(Number(erro)) || isNaN(Number(incerteza))) return null;
+  const faixaNum = parseFaixaNumeric(faixa);
+  if (!faixaNum) return null;
+  const criterio = calculateCriterioMesa(Number(erro), Number(incerteza), faixaNum);
+  if (criterio == null) return null;
+  return {
+    criterioMesa: criterio,
+    limiteCriterioMesa: limite,
+    criterioMesaConforme: criterio <= limite,
+  };
+}
+
+/**
+ * Retorna o snapshot do Critério da Mesa salvo na calibração ou calcula em runtime
+ * (compatibilidade com registros antigos). Retorna null se não aplicável.
+ */
+export function getCriterioMesaForDisplay(params: {
+  calibration: { erro?: number; incerteza?: number; criterioMesa?: number; limiteCriterioMesa?: number; criterioMesaConforme?: boolean };
+  instrumentType?: InstrumentType | null;
+  faixa?: string | number | null;
+  limiteAtual: number;
+}): { criterio: number; limite: number; conforme: boolean; historico: boolean } | null {
+  const { calibration, instrumentType, faixa, limiteAtual } = params;
+  if (!isMesaInspecao(instrumentType)) return null;
+  if (calibration.criterioMesa != null && calibration.limiteCriterioMesa != null && calibration.criterioMesaConforme != null) {
+    return {
+      criterio: calibration.criterioMesa,
+      limite: calibration.limiteCriterioMesa,
+      conforme: calibration.criterioMesaConforme,
+      historico: true,
+    };
+  }
+  // Fallback runtime
+  if (calibration.erro == null || calibration.incerteza == null) return null;
+  const faixaNum = parseFaixaNumeric(faixa);
+  if (!faixaNum) return null;
+  const criterio = calculateCriterioMesa(calibration.erro, calibration.incerteza, faixaNum);
+  if (criterio == null) return null;
+  return { criterio, limite: limiteAtual, conforme: criterio <= limiteAtual, historico: false };
+}
+
+
 
 /**
  * Calcula a data de vencimento da calibração.
