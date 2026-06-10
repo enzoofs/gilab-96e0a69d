@@ -203,6 +203,10 @@ export interface Calibration {
   dataCriacao: string;
   // Campo legado (compatibilidade)
   proximaCalibracao?: string;
+  // Critério da Mesa (apenas para Mesas de Inspeção) - snapshot histórico
+  criterioMesa?: number;            // (|Erro| + Incerteza) / Faixa (mm/m)
+  limiteCriterioMesa?: number;      // limite vigente no momento do registro
+  criterioMesaConforme?: boolean;   // true = conforme; false = acima do limite
 }
 
 export interface Movement {

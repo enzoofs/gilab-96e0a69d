@@ -1,17 +1,18 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { getInstrumentById, getLocationById, getExchangesByInstrument, getInstrumentTypeById, updateInstrument, addLog } from '@/lib/storage';
-import type { Instrument, Exchange, InstrumentStatus, InstrumentType } from '@/types';
+import { getInstrumentById, getLocationById, getExchangesByInstrument, getInstrumentTypeById, getCalibrationsByInstrument, getConfig } from '@/lib/storage';
+import type { Instrument, Exchange, InstrumentStatus, InstrumentType, Calibration } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ArrowLeft, Package, MapPin, Clock, ArrowLeftRight } from 'lucide-react';
-import { format } from 'date-fns';
+import { ArrowLeft, Package, MapPin, Clock, ArrowLeftRight, Ruler } from 'lucide-react';
+import { format, parseISO } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import ExchangeDialog from '@/components/exchanges/ExchangeDialog';
+import { isMesaInspecao, getCriterioMesaForDisplay } from '@/lib/calibration';
 
 const STATUS_CONFIG: Record<InstrumentStatus, { label: string; className: string }> = {
   disponivel: { label: 'Disponível', className: 'status-disponivel' },
@@ -29,6 +30,7 @@ export default function InstrumentDetailPage() {
   const [instrument, setInstrument] = useState<Instrument | null>(null);
   const [instrumentType, setInstrumentType] = useState<InstrumentType | null>(null);
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
+  const [calibrations, setCalibrations] = useState<Calibration[]>([]);
   const [isExchangeDialogOpen, setIsExchangeDialogOpen] = useState(false);
 
   const canEdit = user?.perfil === 'admin' || user?.perfil === 'operador';
@@ -50,6 +52,9 @@ export default function InstrumentDetailPage() {
       }
       setExchanges(getExchangesByInstrument(id).sort((a, b) => 
         new Date(b.dataHora).getTime() - new Date(a.dataHora).getTime()
+      ));
+      setCalibrations(getCalibrationsByInstrument(id).sort((a, b) =>
+        new Date(b.dataCalibracao).getTime() - new Date(a.dataCalibracao).getTime()
       ));
     }
   };
@@ -169,10 +174,64 @@ export default function InstrumentDetailPage() {
         </Card>
       </div>
 
+      {/* Critério da Mesa — apenas Mesas de Inspeção */}
+      {isMesaInspecao(instrumentType) && (() => {
+        const limiteAtual = getConfig().limiteCriterioMesaMmPorM ?? 0.030;
+        const ultima = calibrations[0];
+        const cm = ultima ? getCriterioMesaForDisplay({
+          calibration: ultima,
+          instrumentType,
+          faixa: instrument.faixa,
+          limiteAtual,
+        }) : null;
+        return (
+          <Card className="border-l-4 border-l-primary">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Ruler className="w-4 h-4" />
+                Critério da Mesa
+              </CardTitle>
+              <CardDescription>Indicador interno (não substitui a aprovação metrológica)</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {!cm ? (
+                <p className="text-sm text-muted-foreground">Sem dados disponíveis</p>
+              ) : (
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                  <div>
+                    <p className="text-muted-foreground">Última calibração</p>
+                    <p className="font-medium">{format(parseISO(ultima!.dataCalibracao), 'dd/MM/yyyy', { locale: ptBR })}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Critério</p>
+                    <p className="font-medium font-mono">{cm.criterio.toFixed(4)} mm/m</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Limite</p>
+                    <p className="font-medium font-mono">{cm.limite} mm/m</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Resultado</p>
+                    {cm.conforme ? (
+                      <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">🟢 Conforme</Badge>
+                    ) : (
+                      <Badge className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400">🟡 Acima do Limite Interno</Badge>
+                    )}
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        );
+      })()}
+
       {/* Tabs */}
       <Tabs defaultValue="info" className="space-y-4">
         <TabsList>
           <TabsTrigger value="info">Informações</TabsTrigger>
+          <TabsTrigger value="calibracoes">
+            Calibrações ({calibrations.length})
+          </TabsTrigger>
           <TabsTrigger value="history">
             Histórico de Trocas ({exchanges.length})
           </TabsTrigger>
@@ -217,6 +276,89 @@ export default function InstrumentDetailPage() {
                   <p className="font-medium">{instrument.observacoes || 'Sem observações'}</p>
                 </div>
               </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="calibracoes">
+          <Card>
+            <CardHeader>
+              <CardTitle>Histórico de Calibrações</CardTitle>
+              <CardDescription>
+                Todas as calibrações registradas{isMesaInspecao(instrumentType) ? ', incluindo Critério da Mesa' : ''}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {calibrations.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <Clock className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                  <p>Nenhuma calibração registrada</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Data</TableHead>
+                        <TableHead>Vencimento</TableHead>
+                        <TableHead className="text-right">Erro</TableHead>
+                        <TableHead className="text-right">Incerteza</TableHead>
+                        <TableHead className="text-right">EMA</TableHead>
+                        <TableHead>Resultado</TableHead>
+                        {isMesaInspecao(instrumentType) && (
+                          <>
+                            <TableHead className="text-right">Critério Mesa</TableHead>
+                            <TableHead className="text-right">Limite</TableHead>
+                            <TableHead>Critério Resultado</TableHead>
+                          </>
+                        )}
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {calibrations.map((cal) => {
+                        const limiteAtual = getConfig().limiteCriterioMesaMmPorM ?? 0.030;
+                        const cm = getCriterioMesaForDisplay({
+                          calibration: cal,
+                          instrumentType,
+                          faixa: instrument.faixa,
+                          limiteAtual,
+                        });
+                        return (
+                          <TableRow key={cal.id}>
+                            <TableCell>{format(parseISO(cal.dataCalibracao), 'dd/MM/yyyy', { locale: ptBR })}</TableCell>
+                            <TableCell>{cal.dataVencimento ? format(parseISO(cal.dataVencimento), 'dd/MM/yyyy', { locale: ptBR }) : '-'}</TableCell>
+                            <TableCell className="text-right font-mono text-sm">{cal.erro ?? '-'}</TableCell>
+                            <TableCell className="text-right font-mono text-sm">{cal.incerteza ?? '-'}</TableCell>
+                            <TableCell className="text-right font-mono text-sm">{cal.ema ?? '-'}</TableCell>
+                            <TableCell>
+                              {cal.resultado === 'conforme' ? (
+                                <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">Conforme</Badge>
+                              ) : (
+                                <Badge className="bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400">Não conforme</Badge>
+                              )}
+                            </TableCell>
+                            {isMesaInspecao(instrumentType) && (
+                              <>
+                                <TableCell className="text-right font-mono text-sm">{cm ? `${cm.criterio.toFixed(4)} mm/m` : '—'}</TableCell>
+                                <TableCell className="text-right font-mono text-sm">{cm ? cm.limite : '—'}</TableCell>
+                                <TableCell>
+                                  {!cm ? (
+                                    <span className="text-muted-foreground">—</span>
+                                  ) : cm.conforme ? (
+                                    <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">🟢 Conforme</Badge>
+                                  ) : (
+                                    <Badge className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400">🟡 Acima Limite</Badge>
+                                  )}
+                                </TableCell>
+                              </>
+                            )}
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
