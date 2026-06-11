@@ -405,7 +405,6 @@ export default function CalibrationsPage() {
         </div>
         <div className="flex gap-2 flex-wrap">
           <Button variant="outline" onClick={() => {
-            const limiteAtual = getConfig().limiteCriterioMesaMmPorM ?? 0.030;
             const rows: Record<string, unknown>[] = [];
             instruments.forEach(inst => {
               const tipo = inst.tipoInstrumentoId ? getInstrumentTypeById(inst.tipoInstrumentoId) : null;
@@ -414,7 +413,7 @@ export default function CalibrationsPage() {
                 .filter(c => c.instrumentoId === inst.id)
                 .sort((a, b) => new Date(b.dataCalibracao).getTime() - new Date(a.dataCalibracao).getTime());
               const last = cals[0];
-              const cm = last ? getCriterioMesaForDisplay({ calibration: last, instrumentType: tipo, faixa: inst.faixa, limiteAtual }) : null;
+              const cm = last ? getCriterioMesaForDisplay({ calibration: last, instrumentType: tipo, faixa: inst.faixa }) : null;
               rows.push({
                 'Código': inst.tag,
                 'Descrição': inst.nome,
