@@ -632,12 +632,10 @@ export default function CalibrationsPage() {
                     <TableCell>
                       {(() => {
                         const tipo = instrument?.tipoInstrumentoId ? getInstrumentTypeById(instrument.tipoInstrumentoId) : null;
-                        const limiteAtual = getConfig().limiteCriterioMesaMmPorM ?? 0.030;
                         const cm = getCriterioMesaForDisplay({
                           calibration: { ...calibration, erro: normalizedErro, incerteza: normalizedIncerteza },
                           instrumentType: tipo,
                           faixa: instrument?.faixa,
-                          limiteAtual,
                         });
                         if (!cm) return <span className="text-muted-foreground">—</span>;
                         const title = `${cm.criterio.toFixed(4)} mm/m (limite ${cm.limite}${cm.historico ? ' • histórico' : ''})`;
