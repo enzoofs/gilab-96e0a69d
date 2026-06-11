@@ -44,8 +44,14 @@ const DEFAULT_CONFIG: AppConfig = {
   backupAutomaticoAtivo: false,
   backupFrequenciaDias: 7,
   primeiroAcessoMostrado: false,
-  limiteCriterioMesaMmPorM: 0.030,
 };
+
+// Helper local (evita ciclo com lib/calibration.ts)
+function _isMesaInspecaoByName(nome?: string): boolean {
+  if (!nome) return false;
+  const n = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  return n.includes('mesa de inspecao') || n.includes('mesa inspecao');
+}
 
 // ============= FUNÇÕES AUXILIARES =============
 
