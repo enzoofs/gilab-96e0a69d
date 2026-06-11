@@ -314,6 +314,7 @@ export default function InstrumentTypesPage() {
               <TableHead>Unidade</TableHead>
               <TableHead>Faixa</TableHead>
               <TableHead>EMA</TableHead>
+              <TableHead>Critério Mesa</TableHead>
               <TableHead>Periodicidade</TableHead>
               <TableHead className="text-right">Ações</TableHead>
             </TableRow>
@@ -321,7 +322,7 @@ export default function InstrumentTypesPage() {
           <TableBody>
             {filteredTypes.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
                   <Ruler className="w-8 h-8 mx-auto mb-2 opacity-50" />
                   Nenhum tipo cadastrado
                 </TableCell>
@@ -349,6 +350,19 @@ export default function InstrumentTypesPage() {
                       </span>
                     ) : (
                       <span className="text-muted-foreground">-</span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {isMesaInspecao(type) ? (
+                      type.criterioMesaMmPorM != null ? (
+                        <span className="font-mono text-sm">
+                          {type.criterioMesaMmPorM} mm/m
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground text-xs italic">não configurado</span>
+                      )
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
                     )}
                   </TableCell>
                   <TableCell>
