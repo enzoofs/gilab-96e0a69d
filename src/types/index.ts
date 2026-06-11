@@ -29,6 +29,8 @@ export interface InstrumentType {
   faixaTrabalho: string;
   resolucao?: string;
   erroMaximoAdmissivel?: number;
+  /** Critério da Mesa (mm/m) — aplicável apenas a Mesas de Inspeção */
+  criterioMesaMmPorM?: number;
   periodicidadeCalibracaoMeses?: number;
   requerCalibracao: boolean;
   minimoQuantidade?: number;
@@ -328,8 +330,10 @@ export interface AppConfig {
   backupFrequenciaDias: number;
   ultimoBackup?: string;
   primeiroAcessoMostrado: boolean;
-  /** Limite do Critério da Mesa (mm/m). Aplica-se apenas a Mesas de Inspeção. */
+  /** @deprecated Mantido apenas para migração — o limite agora pertence ao Tipo de Instrumento. */
   limiteCriterioMesaMmPorM?: number;
+  /** Flag interna: indica que o limite global foi migrado para os Tipos de Instrumento. */
+  criterioMesaMigratedToTypes?: boolean;
 }
 
 // Resultado do Critério da Mesa (indicador interno - não altera resultado metrológico)

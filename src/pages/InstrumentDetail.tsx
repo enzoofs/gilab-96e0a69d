@@ -176,13 +176,11 @@ export default function InstrumentDetailPage() {
 
       {/* Critério da Mesa — apenas Mesas de Inspeção */}
       {isMesaInspecao(instrumentType) && (() => {
-        const limiteAtual = getConfig().limiteCriterioMesaMmPorM ?? 0.030;
         const ultima = calibrations[0];
         const cm = ultima ? getCriterioMesaForDisplay({
           calibration: ultima,
           instrumentType,
           faixa: instrument.faixa,
-          limiteAtual,
         }) : null;
         return (
           <Card className="border-l-4 border-l-primary">
@@ -316,12 +314,10 @@ export default function InstrumentDetailPage() {
                     </TableHeader>
                     <TableBody>
                       {calibrations.map((cal) => {
-                        const limiteAtual = getConfig().limiteCriterioMesaMmPorM ?? 0.030;
                         const cm = getCriterioMesaForDisplay({
                           calibration: cal,
                           instrumentType,
                           faixa: instrument.faixa,
-                          limiteAtual,
                         });
                         return (
                           <TableRow key={cal.id}>

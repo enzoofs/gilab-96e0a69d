@@ -259,13 +259,11 @@ export default function CalibrationsPage() {
     const now = new Date().toISOString();
 
     // Snapshot do Critério da Mesa (apenas Mesas de Inspeção)
-    const limiteMesaAtual = getConfig().limiteCriterioMesaMmPorM ?? 0.030;
     const criterioSnapshot = buildCriterioMesaSnapshot({
       erro: isNaN(erro) ? null : erro,
       incerteza: isNaN(incerteza) ? null : incerteza,
       instrumentType: tipo,
       faixa: instrument.faixa,
-      limite: limiteMesaAtual,
     });
 
     if (editingCalibration) {
@@ -407,7 +405,6 @@ export default function CalibrationsPage() {
         </div>
         <div className="flex gap-2 flex-wrap">
           <Button variant="outline" onClick={() => {
-            const limiteAtual = getConfig().limiteCriterioMesaMmPorM ?? 0.030;
             const rows: Record<string, unknown>[] = [];
             instruments.forEach(inst => {
               const tipo = inst.tipoInstrumentoId ? getInstrumentTypeById(inst.tipoInstrumentoId) : null;
@@ -416,7 +413,7 @@ export default function CalibrationsPage() {
                 .filter(c => c.instrumentoId === inst.id)
                 .sort((a, b) => new Date(b.dataCalibracao).getTime() - new Date(a.dataCalibracao).getTime());
               const last = cals[0];
-              const cm = last ? getCriterioMesaForDisplay({ calibration: last, instrumentType: tipo, faixa: inst.faixa, limiteAtual }) : null;
+              const cm = last ? getCriterioMesaForDisplay({ calibration: last, instrumentType: tipo, faixa: inst.faixa }) : null;
               rows.push({
                 'Código': inst.tag,
                 'Descrição': inst.nome,
@@ -635,12 +632,10 @@ export default function CalibrationsPage() {
                     <TableCell>
                       {(() => {
                         const tipo = instrument?.tipoInstrumentoId ? getInstrumentTypeById(instrument.tipoInstrumentoId) : null;
-                        const limiteAtual = getConfig().limiteCriterioMesaMmPorM ?? 0.030;
                         const cm = getCriterioMesaForDisplay({
                           calibration: { ...calibration, erro: normalizedErro, incerteza: normalizedIncerteza },
                           instrumentType: tipo,
                           faixa: instrument?.faixa,
-                          limiteAtual,
                         });
                         if (!cm) return <span className="text-muted-foreground">—</span>;
                         const title = `${cm.criterio.toFixed(4)} mm/m (limite ${cm.limite}${cm.historico ? ' • histórico' : ''})`;

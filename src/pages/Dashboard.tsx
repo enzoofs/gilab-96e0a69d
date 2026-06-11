@@ -19,14 +19,13 @@ export default function Dashboard() {
   const statsByCategory = useMemo(() => getStatsByCategory(), []);
 
   const mesasForaCriterio = useMemo(() => {
-    const limiteAtual = getConfig().limiteCriterioMesaMmPorM ?? 0.030;
     return getInstruments().filter(inst => {
       if (inst.oculto || inst.deletado || inst.status === 'inativo' || inst.status === 'descartado') return false;
       const tipo = inst.tipoInstrumentoId ? getInstrumentTypeById(inst.tipoInstrumentoId) : null;
       if (!isMesaInspecao(tipo)) return false;
       const last = getLastCalibration(inst.id);
       if (!last) return false;
-      const cm = getCriterioMesaForDisplay({ calibration: last, instrumentType: tipo, faixa: inst.faixa, limiteAtual });
+      const cm = getCriterioMesaForDisplay({ calibration: last, instrumentType: tipo, faixa: inst.faixa });
       return !!cm && !cm.conforme;
     }).length;
   }, []);

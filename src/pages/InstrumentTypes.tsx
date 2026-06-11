@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getInstrumentTypes, addInstrumentType, updateInstrumentType, generateId, addLog } from '@/lib/storage';
 import { markBackupOutdated } from '@/lib/backupStatus';
+import { isMesaInspecao } from '@/lib/calibration';
 import type { InstrumentType, InstrumentCategory, MeasurementUnit } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,6 +17,7 @@ import { toast } from 'sonner';
 import { Plus, Pencil, Ruler, AlertCircle, Upload } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { ImportInstrumentTypesDialog } from '@/components/instrumentTypes';
+
 
 const CATEGORIES: { value: InstrumentCategory; label: string }[] = [
   { value: 'dimensional', label: 'Dimensional' },
@@ -65,11 +67,13 @@ export default function InstrumentTypesPage() {
     faixaTrabalho: '',
     resolucao: '',
     erroMaximoAdmissivel: '',
+    criterioMesaMmPorM: '',
     periodicidadeCalibracaoMeses: 12,
     requerCalibracao: true,
     minimoQuantidade: '',
     descricao: '',
   });
+
 
   const canEdit = user?.perfil === 'admin' || user?.perfil === 'operador';
 
@@ -98,12 +102,14 @@ export default function InstrumentTypesPage() {
       faixaTrabalho: '',
       resolucao: '',
       erroMaximoAdmissivel: '',
+      criterioMesaMmPorM: '',
       periodicidadeCalibracaoMeses: 12,
       requerCalibracao: true,
       minimoQuantidade: '',
       descricao: '',
     });
   };
+
 
   const openCreateDialog = () => {
     setEditingType(null);
@@ -121,6 +127,7 @@ export default function InstrumentTypesPage() {
       faixaTrabalho: type.faixaTrabalho,
       resolucao: type.resolucao || '',
       erroMaximoAdmissivel: type.erroMaximoAdmissivel?.toString() || '',
+      criterioMesaMmPorM: type.criterioMesaMmPorM?.toString() || '',
       periodicidadeCalibracaoMeses: type.periodicidadeCalibracaoMeses || 12,
       requerCalibracao: type.requerCalibracao,
       minimoQuantidade: type.minimoQuantidade?.toString() || '',
@@ -154,6 +161,21 @@ export default function InstrumentTypesPage() {
     const ema = formData.erroMaximoAdmissivel ? parseFloat(formData.erroMaximoAdmissivel) : undefined;
     const minQtd = formData.minimoQuantidade ? parseInt(formData.minimoQuantidade) : undefined;
 
+    // Critério da Mesa — só persiste se for Mesa de Inspeção
+    const isMesa = (() => {
+      const n = formData.nome.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      return n.includes('mesa de inspecao') || n.includes('mesa inspecao');
+    })();
+    let criterioMesa: number | undefined = undefined;
+    if (isMesa && formData.criterioMesaMmPorM.trim() !== '') {
+      const parsed = parseFloat(formData.criterioMesaMmPorM.replace(',', '.'));
+      if (isNaN(parsed) || parsed <= 0) {
+        toast.error('Critério da Mesa deve ser um número positivo (mm/m)');
+        return;
+      }
+      criterioMesa = parsed;
+    }
+
     if (editingType) {
       const oldMinimo = editingType.minimoQuantidade;
       const newMinimo = minQtd;
@@ -166,6 +188,7 @@ export default function InstrumentTypesPage() {
         faixaTrabalho: formData.faixaTrabalho.trim(),
         resolucao: formData.resolucao.trim() || undefined,
         erroMaximoAdmissivel: formData.requerCalibracao ? ema : undefined,
+        criterioMesaMmPorM: isMesa ? criterioMesa : undefined,
         periodicidadeCalibracaoMeses: formData.requerCalibracao ? formData.periodicidadeCalibracaoMeses : undefined,
         requerCalibracao: formData.requerCalibracao,
         minimoQuantidade: minQtd,
@@ -197,6 +220,7 @@ export default function InstrumentTypesPage() {
         faixaTrabalho: formData.faixaTrabalho.trim(),
         resolucao: formData.resolucao.trim() || undefined,
         erroMaximoAdmissivel: formData.requerCalibracao ? ema : undefined,
+        criterioMesaMmPorM: isMesa ? criterioMesa : undefined,
         periodicidadeCalibracaoMeses: formData.requerCalibracao ? formData.periodicidadeCalibracaoMeses : undefined,
         requerCalibracao: formData.requerCalibracao,
         minimoQuantidade: minQtd,
@@ -290,6 +314,7 @@ export default function InstrumentTypesPage() {
               <TableHead>Unidade</TableHead>
               <TableHead>Faixa</TableHead>
               <TableHead>EMA</TableHead>
+              <TableHead>Critério Mesa</TableHead>
               <TableHead>Periodicidade</TableHead>
               <TableHead className="text-right">Ações</TableHead>
             </TableRow>
@@ -297,7 +322,7 @@ export default function InstrumentTypesPage() {
           <TableBody>
             {filteredTypes.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={9} className="text-center py-8 text-muted-foreground">
                   <Ruler className="w-8 h-8 mx-auto mb-2 opacity-50" />
                   Nenhum tipo cadastrado
                 </TableCell>
@@ -325,6 +350,19 @@ export default function InstrumentTypesPage() {
                       </span>
                     ) : (
                       <span className="text-muted-foreground">-</span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {isMesaInspecao(type) ? (
+                      type.criterioMesaMmPorM != null ? (
+                        <span className="font-mono text-sm">
+                          {type.criterioMesaMmPorM} mm/m
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground text-xs italic">não configurado</span>
+                      )
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
                     )}
                   </TableCell>
                   <TableCell>
@@ -498,6 +536,31 @@ export default function InstrumentTypesPage() {
                 </div>
               </div>
             )}
+
+            {/* Critério da Mesa — exclusivo para Mesa de Inspeção */}
+            {(() => {
+              const n = formData.nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+              const isMesa = n.includes('mesa de inspecao') || n.includes('mesa inspecao');
+              if (!isMesa) return null;
+              return (
+                <div className="pl-6 border-l-2 border-primary/20">
+                  <Label htmlFor="criterioMesa">Critério da Mesa (mm/m)</Label>
+                  <Input
+                    id="criterioMesa"
+                    type="text"
+                    inputMode="decimal"
+                    value={formData.criterioMesaMmPorM}
+                    onChange={(e) => setFormData(prev => ({ ...prev, criterioMesaMmPorM: e.target.value }))}
+                    placeholder="Ex: 0,200"
+                    className="font-mono max-w-[200px]"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Limite interno (mm/m) usado no indicador <em>Critério da Mesa</em>.
+                    Aplicado apenas a Mesas de Inspeção. Não substitui o EMA.
+                  </p>
+                </div>
+              );
+            })()}
 
             <div>
               <Label htmlFor="minimoQuantidade">Quantidade mínima (alerta)</Label>

@@ -151,7 +151,6 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
   }, [instruments]);
 
   const filteredInstruments = useMemo(() => {
-    const limiteAtual = getConfig().limiteCriterioMesaMmPorM ?? 0.030;
     return instrumentsWithCalibration.filter(instrument => {
       const matchLocal = filterLocal === 'all' || instrument.localAtualId === filterLocal;
       const matchStatus = filterStatus === 'all' || instrument.status === filterStatus;
@@ -171,7 +170,7 @@ export default function InstrumentsPage({ categoriaItem = 'instrumento' }: Instr
           matchCriterioMesa = false;
         } else {
           const last = getLastCalibration(instrument.id);
-          const cm = last ? getCriterioMesaForDisplay({ calibration: last, instrumentType: tipo, faixa: instrument.faixa, limiteAtual }) : null;
+          const cm = last ? getCriterioMesaForDisplay({ calibration: last, instrumentType: tipo, faixa: instrument.faixa }) : null;
           if (filterCriterioMesa === 'conforme') matchCriterioMesa = !!cm?.conforme;
           else if (filterCriterioMesa === 'acima') matchCriterioMesa = !!cm && !cm.conforme;
           else matchCriterioMesa = false;

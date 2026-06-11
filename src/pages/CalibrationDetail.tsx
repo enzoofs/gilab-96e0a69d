@@ -287,7 +287,20 @@ export default function CalibrationDetailPage() {
               }
               const erroTotal = Math.abs(normalizedErro) + normalizedIncerteza;
               const criterio = calculateCriterioMesa(normalizedErro, normalizedIncerteza, faixaNum)!;
-              const limite = getConfig().limiteCriterioMesaMmPorM ?? 0.030;
+              // Prioriza snapshot histórico; senão usa o valor configurado no Tipo
+              const limiteSnapshot = calibration.limiteCriterioMesa;
+              const limiteTipo = instrumentType?.criterioMesaMmPorM;
+              const limite = limiteSnapshot ?? limiteTipo;
+              if (limite == null) {
+                return (
+                  <div className="border rounded-lg p-4 space-y-2 border-yellow-300 bg-yellow-50 dark:bg-yellow-900/10">
+                    <h4 className="font-medium text-sm">Critério da Mesa</h4>
+                    <p className="text-xs text-yellow-800 dark:text-yellow-400">
+                      Configure o <strong>Critério da Mesa (mm/m)</strong> no cadastro do Tipo de Instrumento para avaliar este indicador.
+                    </p>
+                  </div>
+                );
+              }
               const resultado = evaluateCriterioMesa(criterio, limite);
               const fmt = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 4 });
               return (
@@ -307,11 +320,11 @@ export default function CalibrationDetailPage() {
                       <p className="font-mono font-medium">{fmt(faixaNum)} m</p>
                     </div>
                     <div>
-                      <p className="text-sm text-muted-foreground">Critério Mesa</p>
+                      <p className="text-sm text-muted-foreground">Critério Calculado</p>
                       <p className="font-mono font-medium">{fmt(criterio)} mm/m</p>
                     </div>
                     <div>
-                      <p className="text-sm text-muted-foreground">Limite</p>
+                      <p className="text-sm text-muted-foreground">Critério Configurado</p>
                       <p className="font-mono font-medium">{fmt(limite)} mm/m</p>
                     </div>
                   </div>
@@ -328,7 +341,7 @@ export default function CalibrationDetailPage() {
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground italic">
-                    Indicador complementar — não altera a aprovação metrológica oficial.
+                    Indicador complementar — não altera a aprovação metrológica oficial. Limite obtido do cadastro do Tipo de Instrumento.
                   </p>
                 </div>
               );

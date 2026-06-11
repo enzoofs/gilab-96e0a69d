@@ -341,8 +341,6 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
 
     const calibrationsToSave: Calibration[] = [];
 
-    const limiteMesaAtual = getConfig().limiteCriterioMesaMmPorM ?? 0.030;
-
     for (const item of validData) {
       if (!item.instrumentoId || !item.dataVencimento) continue;
 
@@ -353,7 +351,6 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
         incerteza: item.incerteza,
         instrumentType: tipo,
         faixa: inst?.faixa,
-        limite: limiteMesaAtual,
       });
 
       const calibration: Calibration = {
