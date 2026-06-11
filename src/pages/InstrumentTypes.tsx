@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getInstrumentTypes, addInstrumentType, updateInstrumentType, generateId, addLog } from '@/lib/storage';
 import { markBackupOutdated } from '@/lib/backupStatus';
+import { isMesaInspecao } from '@/lib/calibration';
 import type { InstrumentType, InstrumentCategory, MeasurementUnit } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,6 +17,7 @@ import { toast } from 'sonner';
 import { Plus, Pencil, Ruler, AlertCircle, Upload } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { ImportInstrumentTypesDialog } from '@/components/instrumentTypes';
+
 
 const CATEGORIES: { value: InstrumentCategory; label: string }[] = [
   { value: 'dimensional', label: 'Dimensional' },
