@@ -102,12 +102,14 @@ export default function InstrumentTypesPage() {
       faixaTrabalho: '',
       resolucao: '',
       erroMaximoAdmissivel: '',
+      criterioMesaMmPorM: '',
       periodicidadeCalibracaoMeses: 12,
       requerCalibracao: true,
       minimoQuantidade: '',
       descricao: '',
     });
   };
+
 
   const openCreateDialog = () => {
     setEditingType(null);
