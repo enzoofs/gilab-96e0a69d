@@ -127,6 +127,7 @@ export default function InstrumentTypesPage() {
       faixaTrabalho: type.faixaTrabalho,
       resolucao: type.resolucao || '',
       erroMaximoAdmissivel: type.erroMaximoAdmissivel?.toString() || '',
+      criterioMesaMmPorM: type.criterioMesaMmPorM?.toString() || '',
       periodicidadeCalibracaoMeses: type.periodicidadeCalibracaoMeses || 12,
       requerCalibracao: type.requerCalibracao,
       minimoQuantidade: type.minimoQuantidade?.toString() || '',
