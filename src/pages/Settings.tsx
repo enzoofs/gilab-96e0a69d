@@ -46,7 +46,7 @@ export default function SettingsPage() {
             </AlertDescription>
           </Alert>
 
-          <Button variant="outline" onClick={() => navigate('/tipos')}>
+          <Button variant="outline" onClick={() => navigate('/tipos-instrumento')}>
             <Ruler className="w-4 h-4 mr-2" />
             Abrir Tipos de Instrumento
           </Button>
