@@ -259,13 +259,11 @@ export default function CalibrationsPage() {
     const now = new Date().toISOString();
 
     // Snapshot do Critério da Mesa (apenas Mesas de Inspeção)
-    const limiteMesaAtual = getConfig().limiteCriterioMesaMmPorM ?? 0.030;
     const criterioSnapshot = buildCriterioMesaSnapshot({
       erro: isNaN(erro) ? null : erro,
       incerteza: isNaN(incerteza) ? null : incerteza,
       instrumentType: tipo,
       faixa: instrument.faixa,
-      limite: limiteMesaAtual,
     });
 
     if (editingCalibration) {
