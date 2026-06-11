@@ -29,6 +29,8 @@ export interface InstrumentType {
   faixaTrabalho: string;
   resolucao?: string;
   erroMaximoAdmissivel?: number;
+  /** Critério da Mesa (mm/m) — aplicável apenas a Mesas de Inspeção */
+  criterioMesaMmPorM?: number;
   periodicidadeCalibracaoMeses?: number;
   requerCalibracao: boolean;
   minimoQuantidade?: number;
