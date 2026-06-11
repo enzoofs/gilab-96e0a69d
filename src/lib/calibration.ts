@@ -51,18 +51,32 @@ export function evaluateCriterioMesa(criterio: number, limite: number): Criterio
 }
 
 /**
+ * Retorna o limite (mm/m) do Critério da Mesa configurado no Tipo de Instrumento.
+ * Apenas Mesas de Inspeção possuem este parâmetro. Retorna null se não aplicável.
+ */
+export function getCriterioMesaLimite(type?: InstrumentType | null): number | null {
+  if (!isMesaInspecao(type)) return null;
+  const v = type?.criterioMesaMmPorM;
+  if (v == null || isNaN(Number(v)) || Number(v) <= 0) return null;
+  return Number(v);
+}
+
+/**
  * Calcula snapshot do Critério da Mesa para registrar na calibração.
- * Retorna null se o instrumento não for Mesa de Inspeção ou se faltarem dados.
+ * O limite é obtido do Tipo de Instrumento (criterioMesaMmPorM).
+ * Retorna null se o instrumento não for Mesa de Inspeção, faltarem dados, ou
+ * se o Tipo não tiver o Critério da Mesa configurado.
  */
 export function buildCriterioMesaSnapshot(params: {
   erro?: number | null;
   incerteza?: number | null;
   instrumentType?: InstrumentType | null;
   faixa?: string | number | null;
-  limite: number;
 }): { criterioMesa: number; limiteCriterioMesa: number; criterioMesaConforme: boolean } | null {
-  const { erro, incerteza, instrumentType, faixa, limite } = params;
+  const { erro, incerteza, instrumentType, faixa } = params;
   if (!isMesaInspecao(instrumentType)) return null;
+  const limite = getCriterioMesaLimite(instrumentType);
+  if (limite == null) return null;
   if (erro == null || incerteza == null || isNaN(Number(erro)) || isNaN(Number(incerteza))) return null;
   const faixaNum = parseFaixaNumeric(faixa);
   if (!faixaNum) return null;
@@ -77,15 +91,15 @@ export function buildCriterioMesaSnapshot(params: {
 
 /**
  * Retorna o snapshot do Critério da Mesa salvo na calibração ou calcula em runtime
- * (compatibilidade com registros antigos). Retorna null se não aplicável.
+ * (compatibilidade com registros antigos). O limite atual é obtido do Tipo de Instrumento.
+ * Retorna null se não aplicável.
  */
 export function getCriterioMesaForDisplay(params: {
   calibration: { erro?: number; incerteza?: number; criterioMesa?: number; limiteCriterioMesa?: number; criterioMesaConforme?: boolean };
   instrumentType?: InstrumentType | null;
   faixa?: string | number | null;
-  limiteAtual: number;
 }): { criterio: number; limite: number; conforme: boolean; historico: boolean } | null {
-  const { calibration, instrumentType, faixa, limiteAtual } = params;
+  const { calibration, instrumentType, faixa } = params;
   if (!isMesaInspecao(instrumentType)) return null;
   if (calibration.criterioMesa != null && calibration.limiteCriterioMesa != null && calibration.criterioMesaConforme != null) {
     return {
@@ -95,7 +109,9 @@ export function getCriterioMesaForDisplay(params: {
       historico: true,
     };
   }
-  // Fallback runtime
+  // Fallback runtime usando o limite atual configurado no Tipo
+  const limiteAtual = getCriterioMesaLimite(instrumentType);
+  if (limiteAtual == null) return null;
   if (calibration.erro == null || calibration.incerteza == null) return null;
   const faixaNum = parseFaixaNumeric(faixa);
   if (!faixaNum) return null;
