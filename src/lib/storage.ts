@@ -544,7 +544,26 @@ export function getExchangesByLocation(localId: string): Exchange[] {
 // ============= TIPOS DE INSTRUMENTO =============
 
 export function getInstrumentTypes(): InstrumentType[] {
-  const types = getFromStorage<InstrumentType[]>(STORAGE_KEYS.TIPOS_INSTRUMENTO, []);
+  let types = getFromStorage<InstrumentType[]>(STORAGE_KEYS.TIPOS_INSTRUMENTO, []);
+
+  // Migração: levar limite global do Critério da Mesa para os Tipos (Mesa de Inspeção)
+  const rawConfig = getFromStorage<Partial<AppConfig>>(STORAGE_KEYS.CONFIG, {});
+  if (!rawConfig.criterioMesaMigratedToTypes) {
+    const globalLimite = rawConfig.limiteCriterioMesaMmPorM ?? 0.030;
+    let mutated = false;
+    types = types.map(t => {
+      if (_isMesaInspecaoByName(t.nome) && (t.criterioMesaMmPorM == null)) {
+        mutated = true;
+        return { ...t, criterioMesaMmPorM: globalLimite };
+      }
+      return t;
+    });
+    if (mutated) {
+      saveToStorage(STORAGE_KEYS.TIPOS_INSTRUMENTO, types);
+    }
+    saveToStorage(STORAGE_KEYS.CONFIG, { ...rawConfig, criterioMesaMigratedToTypes: true });
+  }
+
   // Migration: ensure all types have aplicavelPara
   return types.map(t => ({
     ...t,
