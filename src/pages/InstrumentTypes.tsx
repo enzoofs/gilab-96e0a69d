@@ -537,6 +537,31 @@ export default function InstrumentTypesPage() {
               </div>
             )}
 
+            {/* Critério da Mesa — exclusivo para Mesa de Inspeção */}
+            {(() => {
+              const n = formData.nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+              const isMesa = n.includes('mesa de inspecao') || n.includes('mesa inspecao');
+              if (!isMesa) return null;
+              return (
+                <div className="pl-6 border-l-2 border-primary/20">
+                  <Label htmlFor="criterioMesa">Critério da Mesa (mm/m)</Label>
+                  <Input
+                    id="criterioMesa"
+                    type="text"
+                    inputMode="decimal"
+                    value={formData.criterioMesaMmPorM}
+                    onChange={(e) => setFormData(prev => ({ ...prev, criterioMesaMmPorM: e.target.value }))}
+                    placeholder="Ex: 0,200"
+                    className="font-mono max-w-[200px]"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Limite interno (mm/m) usado no indicador <em>Critério da Mesa</em>.
+                    Aplicado apenas a Mesas de Inspeção. Não substitui o EMA.
+                  </p>
+                </div>
+              );
+            })()}
+
             <div>
               <Label htmlFor="minimoQuantidade">Quantidade mínima (alerta)</Label>
               <Input
