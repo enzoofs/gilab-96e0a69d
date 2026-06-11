@@ -161,6 +161,21 @@ export default function InstrumentTypesPage() {
     const ema = formData.erroMaximoAdmissivel ? parseFloat(formData.erroMaximoAdmissivel) : undefined;
     const minQtd = formData.minimoQuantidade ? parseInt(formData.minimoQuantidade) : undefined;
 
+    // Critério da Mesa — só persiste se for Mesa de Inspeção
+    const isMesa = (() => {
+      const n = formData.nome.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      return n.includes('mesa de inspecao') || n.includes('mesa inspecao');
+    })();
+    let criterioMesa: number | undefined = undefined;
+    if (isMesa && formData.criterioMesaMmPorM.trim() !== '') {
+      const parsed = parseFloat(formData.criterioMesaMmPorM.replace(',', '.'));
+      if (isNaN(parsed) || parsed <= 0) {
+        toast.error('Critério da Mesa deve ser um número positivo (mm/m)');
+        return;
+      }
+      criterioMesa = parsed;
+    }
+
     if (editingType) {
       const oldMinimo = editingType.minimoQuantidade;
       const newMinimo = minQtd;
@@ -173,6 +188,7 @@ export default function InstrumentTypesPage() {
         faixaTrabalho: formData.faixaTrabalho.trim(),
         resolucao: formData.resolucao.trim() || undefined,
         erroMaximoAdmissivel: formData.requerCalibracao ? ema : undefined,
+        criterioMesaMmPorM: isMesa ? criterioMesa : undefined,
         periodicidadeCalibracaoMeses: formData.requerCalibracao ? formData.periodicidadeCalibracaoMeses : undefined,
         requerCalibracao: formData.requerCalibracao,
         minimoQuantidade: minQtd,
@@ -204,6 +220,7 @@ export default function InstrumentTypesPage() {
         faixaTrabalho: formData.faixaTrabalho.trim(),
         resolucao: formData.resolucao.trim() || undefined,
         erroMaximoAdmissivel: formData.requerCalibracao ? ema : undefined,
+        criterioMesaMmPorM: isMesa ? criterioMesa : undefined,
         periodicidadeCalibracaoMeses: formData.requerCalibracao ? formData.periodicidadeCalibracaoMeses : undefined,
         requerCalibracao: formData.requerCalibracao,
         minimoQuantidade: minQtd,
