@@ -9,7 +9,7 @@ import {
   generateId,
 } from '@/lib/storage';
 import { createAuditSession, registerAuditResult, concludeAudit } from '@/lib/audit';
-import { CALIBRATION_STATUS_CONFIG } from '@/lib/calibration';
+import { CALIBRATION_STATUS_CONFIG, getCalibrationInfo } from '@/lib/calibration';
 import type {
   AuditSession,
   AuditItem,
