@@ -7,6 +7,9 @@ import {
   getLocations,
   getInstruments,
   generateId,
+  updateAuditSession,
+  deleteAuditSession,
+  addLogEvent,
 } from '@/lib/storage';
 import { createAuditSession, registerAuditResult, concludeAudit } from '@/lib/audit';
 import { CALIBRATION_STATUS_CONFIG, getCalibrationInfo } from '@/lib/calibration';
@@ -34,7 +37,7 @@ import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import {
   ClipboardCheck, Plus, Printer, Check, AlertTriangle, XCircle, Ban,
-  ArrowLeft, Search, FileText,
+  ArrowLeft, Search, FileText, Pencil, Trash2, Pin, PinOff,
 } from 'lucide-react';
 
 type View = 'list' | 'create' | 'execute';
