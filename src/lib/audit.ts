@@ -326,6 +326,7 @@ export function concludeAudit(sessionId: string, userId: string, userName: strin
   updateAuditSession(sessionId, {
     status,
     dataConclusao: new Date().toISOString(),
+    dataAtualizacao: new Date().toISOString(),
   });
 
   addLogEvent({
