@@ -14,6 +14,7 @@ import {
   updateAuditItem,
   updateAuditSession,
   getAuditItemsBySession,
+  getAuditItems,
   addLogEvent,
   getInstrumentTypeById,
 } from './storage';
@@ -304,6 +305,11 @@ export function registerAuditResult(params: RegisterAuditResultParams): { succes
   }
 
   updateAuditItem(params.itemId, updates);
+  // Track "última atualização" on the audit session for list ordering
+  const currentItem = getAuditItems().find(i => i.id === params.itemId);
+  if (currentItem?.auditId) {
+    updateAuditSession(currentItem.auditId, { dataAtualizacao: now });
+  }
   markBackupOutdated();
 
   return { success: true, message: 'Resultado registrado.' };
@@ -320,6 +326,7 @@ export function concludeAudit(sessionId: string, userId: string, userName: strin
   updateAuditSession(sessionId, {
     status,
     dataConclusao: new Date().toISOString(),
+    dataAtualizacao: new Date().toISOString(),
   });
 
   addLogEvent({

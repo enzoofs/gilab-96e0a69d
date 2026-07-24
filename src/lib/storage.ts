@@ -632,6 +632,13 @@ export function updateAuditSession(id: string, updates: Partial<AuditSession>): 
   }
 }
 
+export function deleteAuditSession(id: string): void {
+  const sessions = getAuditSessions().filter(s => s.id !== id);
+  saveAuditSessions(sessions);
+  const items = getAuditItems().filter(i => i.auditId !== id);
+  saveAuditItems(items);
+}
+
 export function getAuditItems(): AuditItem[] {
   return getFromStorage<AuditItem[]>(STORAGE_KEYS.AUDITORIA_ITENS, []);
 }

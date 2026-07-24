@@ -115,7 +115,9 @@ export type LogAction =
   | 'auditoria_criada'
   | 'auditoria_item_ok'
   | 'auditoria_item_divergente'
-  | 'auditoria_concluida';
+  | 'auditoria_concluida'
+  | 'auditoria_editada'
+  | 'auditoria_excluida';
 
 // ============= INTERFACES =============
 
@@ -376,7 +378,10 @@ export type AuditCorrectiveAction = 'nenhuma' | 'substituido' | 'retirado_sem_re
 export interface AuditSession {
   id: string;
   titulo: string;
+  descricao?: string;
+  observacoes?: string;
   dataHoraCriacao: string;
+  dataAtualizacao?: string;
   criadoPorId: string;
   criadoPorNome: string;
   filtroLocalIds: string[];
@@ -386,6 +391,7 @@ export interface AuditSession {
   incluirAmperimetros: boolean;
   status: AuditSessionStatus;
   dataConclusao?: string;
+  pinned?: boolean;
 }
 
 export interface AuditItem {
