@@ -382,8 +382,21 @@ function ExecuteAuditView({ sessionId, user, onBack }: {
         <Card><CardContent className="py-3 text-center"><div className="text-2xl font-bold text-red-600">{stats.divergent}</div><div className="text-xs text-muted-foreground">Divergências</div></CardContent></Card>
       </div>
 
+      {/* Sort control */}
+      <div className="flex items-center gap-2 print:hidden">
+        <Label className="text-xs text-muted-foreground">Ordenar por:</Label>
+        <Select value={sortMode} onValueChange={(v) => setSortMode(v as 'codigo' | 'vencimento')}>
+          <SelectTrigger className="h-8 w-56"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="codigo">Código do instrumento</SelectItem>
+            <SelectItem value="vencimento">Vencimento da calibração</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
       {/* Items by location */}
       <Accordion type="multiple" defaultValue={grouped.map(([id]) => id)}>
+
         {grouped.map(([localId, group]) => (
           <AccordionItem key={localId} value={localId} className="print:border-b">
             <AccordionTrigger className="text-base font-semibold">
