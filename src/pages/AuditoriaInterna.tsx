@@ -265,6 +265,7 @@ function ExecuteAuditView({ sessionId, user, onBack }: {
   const [items, setItems] = useState(() => getAuditItemsBySession(sessionId));
   const [actionDialog, setActionDialog] = useState<AuditItem | null>(null);
   const [concludeDialogOpen, setConcludeDialogOpen] = useState(false);
+  const [sortMode, setSortMode] = useState<'codigo' | 'vencimento'>('codigo');
 
   const refreshItems = useCallback(() => {
     setItems(getAuditItemsBySession(sessionId));
@@ -272,6 +273,17 @@ function ExecuteAuditView({ sessionId, user, onBack }: {
   }, [sessionId]);
 
   const isEditable = session?.status === 'em_andamento';
+
+  // Calibration info per item (vigent calibration)
+  const calInfoById = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof getCalibrationInfo>>();
+    items.forEach(i => map.set(i.id, getCalibrationInfo(i.instrumentoId)));
+    return map;
+  }, [items]);
+
+  const statusPriority: Record<CalibrationStatus, number> = {
+    vencida: 0, nao_conforme: 0, vence_em_breve: 1, valida: 2, sem_calibracao: 3,
+  };
 
   // Group by location
   const grouped = useMemo(() => {
@@ -282,12 +294,23 @@ function ExecuteAuditView({ sessionId, user, onBack }: {
       }
       map.get(item.localId)!.items.push(item);
     });
-    // Sort items within each group by instrument code naturally
     map.forEach(group => {
-      group.items.sort((a, b) => naturalCompare(a.instrumentoCodigo, b.instrumentoCodigo));
+      group.items.sort((a, b) => {
+        if (sortMode === 'vencimento') {
+          const ia = calInfoById.get(a.id);
+          const ib = calInfoById.get(b.id);
+          const pa = statusPriority[(ia?.status ?? 'sem_calibracao') as CalibrationStatus];
+          const pb = statusPriority[(ib?.status ?? 'sem_calibracao') as CalibrationStatus];
+          if (pa !== pb) return pa - pb;
+          const da = ia?.dataVencimento ? new Date(ia.dataVencimento).getTime() : Infinity;
+          const db = ib?.dataVencimento ? new Date(ib.dataVencimento).getTime() : Infinity;
+          if (da !== db) return da - db;
+        }
+        return naturalCompare(a.instrumentoCodigo, b.instrumentoCodigo);
+      });
     });
     return Array.from(map.entries()).sort((a, b) => a[1].localNome.localeCompare(b[1].localNome));
-  }, [items]);
+  }, [items, sortMode, calInfoById]);
 
   const stats = useMemo(() => {
     const total = items.length;
