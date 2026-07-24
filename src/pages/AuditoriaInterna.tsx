@@ -413,7 +413,10 @@ function ExecuteAuditView({ sessionId, user, onBack }: {
                          {item.categoriaItem && <Badge variant="outline" className="mr-1 text-xs">{getCategoryLabel(item.categoriaItem)}</Badge>}
                          {item.tipoNome && `${item.tipoNome} · `}{item.faixa && `${item.faixa} `}{item.unidade}
                        </div>
-                      <CalibrationBadge status={item.statusCalibracaoSnapshot as CalibrationStatus} />
+                      <div className="flex items-center gap-2 flex-wrap mt-1">
+                        <CalibrationBadge status={item.statusCalibracaoSnapshot as CalibrationStatus} />
+                        <CalibrationExpirationText status={item.statusCalibracaoSnapshot as CalibrationStatus} date={calInfoById.get(item.id)?.dataVencimento} />
+                      </div>
                       {item.resultado !== 'pendente' && (
                         <div className="mt-1">
                           <ResultBadge resultado={item.resultado} />
