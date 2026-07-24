@@ -306,10 +306,9 @@ export function registerAuditResult(params: RegisterAuditResultParams): { succes
 
   updateAuditItem(params.itemId, updates);
   // Track "última atualização" on the audit session for list ordering
-  const currentItem = getAuditItemsBySession('').find(i => i.id === params.itemId);
-  const auditId = currentItem?.auditId;
-  if (auditId) {
-    updateAuditSession(auditId, { dataAtualizacao: now });
+  const currentItem = getAuditItems().find(i => i.id === params.itemId);
+  if (currentItem?.auditId) {
+    updateAuditSession(currentItem.auditId, { dataAtualizacao: now });
   }
   markBackupOutdated();
 
