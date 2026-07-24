@@ -660,6 +660,9 @@ function CalibrationExpirationText({ status, date }: { status: CalibrationStatus
       Venc.: {label}
     </span>
   );
+}
+
+
 
 function CalibrationBadge({ status }: { status: CalibrationStatus }) {
   const c = CALIBRATION_STATUS_CONFIG[status];
