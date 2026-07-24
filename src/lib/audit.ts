@@ -14,6 +14,7 @@ import {
   updateAuditItem,
   updateAuditSession,
   getAuditItemsBySession,
+  getAuditItems,
   addLogEvent,
   getInstrumentTypeById,
 } from './storage';
