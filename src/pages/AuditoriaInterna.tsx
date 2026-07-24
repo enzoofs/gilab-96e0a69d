@@ -617,11 +617,49 @@ function ExecuteAuditView({ sessionId, user, onBack }: {
         </div>
       </div>
 
+      {/* Details panel (creation date/time, responsável, última atualização, descrição, observações) */}
+      <Card className="print:hidden">
+        <CardContent className="py-3 text-sm space-y-1">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1">
+            <div>
+              <span className="text-muted-foreground">Criada em: </span>
+              {format(new Date(session.dataHoraCriacao), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}
+            </div>
+            <div>
+              <span className="text-muted-foreground">Responsável: </span>
+              {session.criadoPorNome}
+            </div>
+            {session.dataAtualizacao && (
+              <div>
+                <span className="text-muted-foreground">Última atualização: </span>
+                {format(new Date(session.dataAtualizacao), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}
+              </div>
+            )}
+            {session.dataConclusao && (
+              <div>
+                <span className="text-muted-foreground">Concluída em: </span>
+                {format(new Date(session.dataConclusao), "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })}
+              </div>
+            )}
+          </div>
+          {session.descricao && (
+            <div className="pt-1"><span className="text-muted-foreground">Descrição: </span>{session.descricao}</div>
+          )}
+          {session.observacoes && (
+            <div><span className="text-muted-foreground">Observações: </span>{session.observacoes}</div>
+          )}
+        </CardContent>
+      </Card>
+
       {/* Print Header */}
       <div className="hidden print:block mb-6">
         <h1 className="text-xl font-bold">{session.titulo}</h1>
         <p className="text-sm">Data: {format(new Date(session.dataHoraCriacao), "dd/MM/yyyy HH:mm")} — Criado por: {session.criadoPorNome}</p>
+        {session.descricao && <p className="text-sm">Descrição: {session.descricao}</p>}
+        {session.observacoes && <p className="text-sm">Observações: {session.observacoes}</p>}
       </div>
+
+
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 print:grid-cols-4">
