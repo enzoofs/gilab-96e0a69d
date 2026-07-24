@@ -646,6 +646,21 @@ function ResultBadge({ resultado }: { resultado: AuditItemResult }) {
   return <Badge variant="outline" className={c.className}>{c.label}</Badge>;
 }
 
+function CalibrationExpirationText({ status, date }: { status: CalibrationStatus; date?: string }) {
+  const colorMap: Record<CalibrationStatus, string> = {
+    valida: 'text-green-600 dark:text-green-400',
+    vence_em_breve: 'text-yellow-600 dark:text-yellow-400',
+    vencida: 'text-red-600 dark:text-red-400',
+    nao_conforme: 'text-red-600 dark:text-red-400',
+    sem_calibracao: 'text-gray-500 dark:text-gray-400',
+  };
+  const label = date ? format(new Date(date), 'dd/MM/yyyy', { locale: ptBR }) : '—';
+  return (
+    <span className={`text-xs font-medium ${colorMap[status]}`}>
+      Venc.: {label}
+    </span>
+  );
+
 function CalibrationBadge({ status }: { status: CalibrationStatus }) {
   const c = CALIBRATION_STATUS_CONFIG[status];
   if (!c) return null;
