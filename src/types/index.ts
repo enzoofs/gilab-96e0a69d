@@ -115,7 +115,9 @@ export type LogAction =
   | 'auditoria_criada'
   | 'auditoria_item_ok'
   | 'auditoria_item_divergente'
-  | 'auditoria_concluida';
+  | 'auditoria_concluida'
+  | 'auditoria_editada'
+  | 'auditoria_excluida';
 
 // ============= INTERFACES =============
 
