@@ -42,11 +42,21 @@ import {
 
 type View = 'list' | 'create' | 'execute';
 
+type ListSort = 'atualizacao' | 'criacao' | 'nome';
+
 export default function AuditoriaInternaPage() {
   const { user } = useAuth();
   const [view, setView] = useState<View>('list');
   const [sessions, setSessions] = useState<AuditSession[]>(getAuditSessions());
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [editSession, setEditSession] = useState<AuditSession | null>(null);
+  const [deleteSession, setDeleteSession] = useState<AuditSession | null>(null);
+
+  // Filters
+  const [searchText, setSearchText] = useState('');
+  const [filterYear, setFilterYear] = useState<string>('all');
+  const [filterStatus, setFilterStatus] = useState<string>('all');
+  const [sortMode, setSortMode] = useState<ListSort>('atualizacao');
 
   const refresh = useCallback(() => setSessions(getAuditSessions()), []);
 
@@ -54,6 +64,85 @@ export default function AuditoriaInternaPage() {
     setActiveSessionId(id);
     setView('execute');
   };
+
+  const handleTogglePin = (s: AuditSession) => {
+    updateAuditSession(s.id, { pinned: !s.pinned });
+    refresh();
+    toast({ title: !s.pinned ? 'Auditoria fixada no topo' : 'Auditoria desafixada' });
+  };
+
+  const handleSaveEdit = (updates: Pick<AuditSession, 'titulo' | 'descricao' | 'observacoes'>) => {
+    if (!editSession) return;
+    if (!updates.titulo.trim()) {
+      toast({ title: 'O nome da auditoria é obrigatório', variant: 'destructive' });
+      return;
+    }
+    updateAuditSession(editSession.id, {
+      titulo: updates.titulo.trim(),
+      descricao: updates.descricao?.trim() || undefined,
+      observacoes: updates.observacoes?.trim() || undefined,
+      dataAtualizacao: new Date().toISOString(),
+    });
+    addLogEvent({
+      action: 'auditoria_editada',
+      module: 'sistema',
+      details: `Auditoria "${updates.titulo}" editada (nome/descrição/observações)`,
+      severity: 'info',
+      userName: user?.nome || '',
+      userId: user?.id || '',
+    });
+    setEditSession(null);
+    refresh();
+    toast({ title: 'Auditoria atualizada' });
+  };
+
+  const handleConfirmDelete = () => {
+    if (!deleteSession) return;
+    const title = deleteSession.titulo;
+    deleteAuditSession(deleteSession.id);
+    addLogEvent({
+      action: 'auditoria_excluida',
+      module: 'sistema',
+      details: `Auditoria "${title}" excluída`,
+      severity: 'warning',
+      userName: user?.nome || '',
+      userId: user?.id || '',
+    });
+    setDeleteSession(null);
+    refresh();
+    toast({ title: 'Auditoria excluída' });
+  };
+
+  const availableYears = useMemo(() => {
+    const years = new Set<number>();
+    sessions.forEach(s => years.add(new Date(s.dataHoraCriacao).getFullYear()));
+    return Array.from(years).sort((a, b) => b - a);
+  }, [sessions]);
+
+  const filteredSessions = useMemo(() => {
+    const term = searchText.trim().toLowerCase();
+    let list = sessions.filter(s => {
+      if (term) {
+        const hay = `${s.titulo} ${s.criadoPorNome}`.toLowerCase();
+        if (!hay.includes(term)) return false;
+      }
+      if (filterYear !== 'all' && new Date(s.dataHoraCriacao).getFullYear() !== Number(filterYear)) return false;
+      if (filterStatus !== 'all' && s.status !== filterStatus) return false;
+      return true;
+    });
+
+    list = list.sort((a, b) => {
+      // Pinned always first
+      if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+      if (sortMode === 'nome') return naturalCompare(a.titulo, b.titulo);
+      if (sortMode === 'criacao') return new Date(b.dataHoraCriacao).getTime() - new Date(a.dataHoraCriacao).getTime();
+      // atualizacao
+      const ta = new Date(a.dataAtualizacao || a.dataHoraCriacao).getTime();
+      const tb = new Date(b.dataAtualizacao || b.dataHoraCriacao).getTime();
+      return tb - ta;
+    });
+    return list;
+  }, [sessions, searchText, filterYear, filterStatus, sortMode]);
 
   if (view === 'create') {
     return <CreateAuditView
@@ -71,6 +160,8 @@ export default function AuditoriaInternaPage() {
     />;
   }
 
+  const canManage = user?.perfil === 'admin' || user?.perfil === 'operador';
+
   // LIST VIEW
   return (
     <div className="space-y-6">
@@ -81,12 +172,51 @@ export default function AuditoriaInternaPage() {
           </h1>
           <p className="text-muted-foreground text-sm">Conferência física de instrumentos alocados em máquinas</p>
         </div>
-        {(user?.perfil === 'admin' || user?.perfil === 'operador') && (
+        {canManage && (
           <Button onClick={() => setView('create')} className="gap-2">
             <Plus className="w-4 h-4" /> Nova Auditoria
           </Button>
         )}
       </div>
+
+      {/* Filters bar */}
+      {sessions.length > 0 && (
+        <div className="flex flex-col md:flex-row gap-2 md:items-center">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-2.5 w-4 h-4 text-muted-foreground" />
+            <Input
+              className="pl-9"
+              placeholder="Pesquisar por nome ou responsável..."
+              value={searchText}
+              onChange={e => setSearchText(e.target.value)}
+            />
+          </div>
+          <Select value={filterYear} onValueChange={setFilterYear}>
+            <SelectTrigger className="md:w-36"><SelectValue placeholder="Ano" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos os anos</SelectItem>
+              {availableYears.map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={filterStatus} onValueChange={setFilterStatus}>
+            <SelectTrigger className="md:w-48"><SelectValue placeholder="Situação" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas as situações</SelectItem>
+              <SelectItem value="em_andamento">Em andamento</SelectItem>
+              <SelectItem value="concluida">Concluída</SelectItem>
+              <SelectItem value="concluida_com_pendencias">Com pendências</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={sortMode} onValueChange={(v) => setSortMode(v as ListSort)}>
+            <SelectTrigger className="md:w-56"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="atualizacao">Ordenar: Última atualização</SelectItem>
+              <SelectItem value="criacao">Ordenar: Data de criação</SelectItem>
+              <SelectItem value="nome">Ordenar: Nome</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      )}
 
       {sessions.length === 0 ? (
         <Card>
@@ -94,19 +224,57 @@ export default function AuditoriaInternaPage() {
             Nenhuma auditoria registrada. Clique em "Nova Auditoria" para iniciar.
           </CardContent>
         </Card>
+      ) : filteredSessions.length === 0 ? (
+        <Card>
+          <CardContent className="py-12 text-center text-muted-foreground">
+            Nenhuma auditoria corresponde aos filtros aplicados.
+          </CardContent>
+        </Card>
       ) : (
         <div className="space-y-3">
-          {[...sessions].sort((a, b) => new Date(b.dataHoraCriacao).getTime() - new Date(a.dataHoraCriacao).getTime()).map(s => (
+          {filteredSessions.map(s => (
             <Card key={s.id} className="cursor-pointer hover:bg-muted/50 transition-colors" onClick={() => openSession(s.id)}>
-              <CardContent className="py-4 flex items-center justify-between">
-                <div className="space-y-1">
-                  <div className="font-semibold">{s.titulo}</div>
-                  <div className="text-sm text-muted-foreground">
-                    {format(new Date(s.dataHoraCriacao), "dd/MM/yyyy HH:mm", { locale: ptBR })} — {s.criadoPorNome}
+              <CardContent className="py-4 flex items-center justify-between gap-3">
+                <div className="space-y-1 min-w-0 flex-1">
+                  <div className="font-semibold flex items-center gap-2">
+                    {s.pinned && <Pin className="w-3.5 h-3.5 text-primary fill-primary" />}
+                    <span className="truncate">{s.titulo}</span>
+                  </div>
+                  <div className="text-sm text-muted-foreground truncate">
+                    Responsável: {s.criadoPorNome}
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   <AuditStatusBadge status={s.status} />
+                  {canManage && (
+                    <>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        title={s.pinned ? 'Desafixar' : 'Fixar no topo'}
+                        onClick={(e) => { e.stopPropagation(); handleTogglePin(s); }}
+                      >
+                        {s.pinned ? <PinOff className="w-4 h-4" /> : <Pin className="w-4 h-4" />}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        title="Editar"
+                        onClick={(e) => { e.stopPropagation(); setEditSession(s); }}
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        title="Excluir"
+                        className="text-destructive hover:text-destructive"
+                        onClick={(e) => { e.stopPropagation(); setDeleteSession(s); }}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </>
+                  )}
                   <Button variant="outline" size="sm" onClick={(e) => { e.stopPropagation(); openSession(s.id); }}>
                     Abrir
                   </Button>
@@ -116,7 +284,85 @@ export default function AuditoriaInternaPage() {
           ))}
         </div>
       )}
+
+      {editSession && (
+        <EditAuditDialog
+          session={editSession}
+          onClose={() => setEditSession(null)}
+          onSave={handleSaveEdit}
+        />
+      )}
+
+      <AlertDialog open={!!deleteSession} onOpenChange={(o) => !o && setDeleteSession(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir auditoria?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Tem certeza que deseja excluir esta auditoria?<br />
+              Esta ação não poderá ser desfeita.
+              {deleteSession && (
+                <div className="mt-3 p-2 rounded bg-muted text-foreground text-sm">
+                  <strong>{deleteSession.titulo}</strong>
+                </div>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={handleConfirmDelete}
+            >
+              Excluir
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
+  );
+}
+
+// ============= EDIT DIALOG =============
+
+function EditAuditDialog({ session, onClose, onSave }: {
+  session: AuditSession;
+  onClose: () => void;
+  onSave: (updates: Pick<AuditSession, 'titulo' | 'descricao' | 'observacoes'>) => void;
+}) {
+  const [titulo, setTitulo] = useState(session.titulo);
+  const [descricao, setDescricao] = useState(session.descricao || '');
+  const [observacoes, setObservacoes] = useState(session.observacoes || '');
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Editar auditoria</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <Label>Nome *</Label>
+            <Input value={titulo} onChange={e => setTitulo(e.target.value)} />
+          </div>
+          <div className="space-y-2">
+            <Label>Descrição</Label>
+            <Textarea value={descricao} onChange={e => setDescricao(e.target.value)} rows={2} />
+          </div>
+          <div className="space-y-2">
+            <Label>Observações</Label>
+            <Textarea value={observacoes} onChange={e => setObservacoes(e.target.value)} rows={3} />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Somente o nome, a descrição e as observações podem ser alterados. Resultados, itens auditados,
+            data de execução e histórico permanecem inalterados.
+          </p>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancelar</Button>
+          <Button onClick={() => onSave({ titulo, descricao, observacoes })}>Salvar</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
