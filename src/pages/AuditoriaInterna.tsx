@@ -9,7 +9,7 @@ import {
   generateId,
 } from '@/lib/storage';
 import { createAuditSession, registerAuditResult, concludeAudit } from '@/lib/audit';
-import { CALIBRATION_STATUS_CONFIG } from '@/lib/calibration';
+import { CALIBRATION_STATUS_CONFIG, getCalibrationInfo } from '@/lib/calibration';
 import type {
   AuditSession,
   AuditItem,
@@ -265,6 +265,7 @@ function ExecuteAuditView({ sessionId, user, onBack }: {
   const [items, setItems] = useState(() => getAuditItemsBySession(sessionId));
   const [actionDialog, setActionDialog] = useState<AuditItem | null>(null);
   const [concludeDialogOpen, setConcludeDialogOpen] = useState(false);
+  const [sortMode, setSortMode] = useState<'codigo' | 'vencimento'>('codigo');
 
   const refreshItems = useCallback(() => {
     setItems(getAuditItemsBySession(sessionId));
@@ -272,6 +273,17 @@ function ExecuteAuditView({ sessionId, user, onBack }: {
   }, [sessionId]);
 
   const isEditable = session?.status === 'em_andamento';
+
+  // Calibration info per item (vigent calibration)
+  const calInfoById = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof getCalibrationInfo>>();
+    items.forEach(i => map.set(i.id, getCalibrationInfo(i.instrumentoId)));
+    return map;
+  }, [items]);
+
+  const statusPriority: Record<CalibrationStatus, number> = {
+    vencida: 0, nao_conforme: 0, vence_em_breve: 1, valida: 2, sem_calibracao: 3,
+  };
 
   // Group by location
   const grouped = useMemo(() => {
@@ -282,12 +294,23 @@ function ExecuteAuditView({ sessionId, user, onBack }: {
       }
       map.get(item.localId)!.items.push(item);
     });
-    // Sort items within each group by instrument code naturally
     map.forEach(group => {
-      group.items.sort((a, b) => naturalCompare(a.instrumentoCodigo, b.instrumentoCodigo));
+      group.items.sort((a, b) => {
+        if (sortMode === 'vencimento') {
+          const ia = calInfoById.get(a.id);
+          const ib = calInfoById.get(b.id);
+          const pa = statusPriority[(ia?.status ?? 'sem_calibracao') as CalibrationStatus];
+          const pb = statusPriority[(ib?.status ?? 'sem_calibracao') as CalibrationStatus];
+          if (pa !== pb) return pa - pb;
+          const da = ia?.dataVencimento ? new Date(ia.dataVencimento).getTime() : Infinity;
+          const db = ib?.dataVencimento ? new Date(ib.dataVencimento).getTime() : Infinity;
+          if (da !== db) return da - db;
+        }
+        return naturalCompare(a.instrumentoCodigo, b.instrumentoCodigo);
+      });
     });
     return Array.from(map.entries()).sort((a, b) => a[1].localNome.localeCompare(b[1].localNome));
-  }, [items]);
+  }, [items, sortMode, calInfoById]);
 
   const stats = useMemo(() => {
     const total = items.length;
@@ -359,8 +382,21 @@ function ExecuteAuditView({ sessionId, user, onBack }: {
         <Card><CardContent className="py-3 text-center"><div className="text-2xl font-bold text-red-600">{stats.divergent}</div><div className="text-xs text-muted-foreground">Divergências</div></CardContent></Card>
       </div>
 
+      {/* Sort control */}
+      <div className="flex items-center gap-2 print:hidden">
+        <Label className="text-xs text-muted-foreground">Ordenar por:</Label>
+        <Select value={sortMode} onValueChange={(v) => setSortMode(v as 'codigo' | 'vencimento')}>
+          <SelectTrigger className="h-8 w-56"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="codigo">Código do instrumento</SelectItem>
+            <SelectItem value="vencimento">Vencimento da calibração</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
       {/* Items by location */}
       <Accordion type="multiple" defaultValue={grouped.map(([id]) => id)}>
+
         {grouped.map(([localId, group]) => (
           <AccordionItem key={localId} value={localId} className="print:border-b">
             <AccordionTrigger className="text-base font-semibold">
@@ -377,7 +413,10 @@ function ExecuteAuditView({ sessionId, user, onBack }: {
                          {item.categoriaItem && <Badge variant="outline" className="mr-1 text-xs">{getCategoryLabel(item.categoriaItem)}</Badge>}
                          {item.tipoNome && `${item.tipoNome} · `}{item.faixa && `${item.faixa} `}{item.unidade}
                        </div>
-                      <CalibrationBadge status={item.statusCalibracaoSnapshot as CalibrationStatus} />
+                      <div className="flex items-center gap-2 flex-wrap mt-1">
+                        <CalibrationBadge status={item.statusCalibracaoSnapshot as CalibrationStatus} />
+                        <CalibrationExpirationText status={item.statusCalibracaoSnapshot as CalibrationStatus} date={calInfoById.get(item.id)?.dataVencimento} />
+                      </div>
                       {item.resultado !== 'pendente' && (
                         <div className="mt-1">
                           <ResultBadge resultado={item.resultado} />
@@ -606,6 +645,24 @@ function ResultBadge({ resultado }: { resultado: AuditItemResult }) {
   const c = config[resultado];
   return <Badge variant="outline" className={c.className}>{c.label}</Badge>;
 }
+
+function CalibrationExpirationText({ status, date }: { status: CalibrationStatus; date?: string }) {
+  const colorMap: Record<CalibrationStatus, string> = {
+    valida: 'text-green-600 dark:text-green-400',
+    vence_em_breve: 'text-yellow-600 dark:text-yellow-400',
+    vencida: 'text-red-600 dark:text-red-400',
+    nao_conforme: 'text-red-600 dark:text-red-400',
+    sem_calibracao: 'text-gray-500 dark:text-gray-400',
+  };
+  const label = date ? format(new Date(date), 'dd/MM/yyyy', { locale: ptBR }) : '—';
+  return (
+    <span className={`text-xs font-medium ${colorMap[status]}`}>
+      Venc.: {label}
+    </span>
+  );
+}
+
+
 
 function CalibrationBadge({ status }: { status: CalibrationStatus }) {
   const c = CALIBRATION_STATUS_CONFIG[status];
