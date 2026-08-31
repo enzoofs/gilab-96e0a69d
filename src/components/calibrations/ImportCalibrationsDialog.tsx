@@ -164,6 +164,9 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
       const sheetName = workbook.SheetNames[0];
       const worksheet = workbook.Sheets[sheetName];
       const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 }) as unknown[][];
+      // Versão em TEXTO de todas as células (raw:false usa o valor formatado da planilha).
+      // Usada para campos que devem sempre ser string, como o N° Certificado.
+      const textData = XLSX.utils.sheet_to_json(worksheet, { header: 1, raw: false, defval: '' }) as string[][];
 
       if (jsonData.length < 2) {
         setError('Planilha vazia ou sem dados válidos.');
@@ -181,7 +184,18 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
       const erroIndex = findColumnIndex(headers, 'erro');
       const incertezaIndex = findColumnIndex(headers, 'incerteza');
       const laboratorioIndex = findColumnIndex(headers, 'laboratorio', 'lab');
-      const certificadoIndex = findColumnIndex(headers, 'certificado', 'cert');
+      const certificadoIndex = findColumnIndex(
+        headers,
+        'certificado',
+        'n certificado',
+        'no certificado',
+        'n° certificado',
+        'nº certificado',
+        'numero certificado',
+        'numerocertificado',
+        'ncertificado',
+        'cert',
+      );
       const observacoesIndex = findColumnIndex(headers, 'observ', 'obs', 'notas');
       const custoIndex = findColumnIndex(headers, 'custo', 'valor', 'preco');
       const resultadoIndex = findColumnIndex(headers, 'resultado', 'conformidade');
