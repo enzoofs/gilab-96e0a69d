@@ -164,6 +164,9 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
       const sheetName = workbook.SheetNames[0];
       const worksheet = workbook.Sheets[sheetName];
       const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 }) as unknown[][];
+      // Versão em TEXTO de todas as células (raw:false usa o valor formatado da planilha).
+      // Usada para campos que devem sempre ser string, como o N° Certificado.
+      const textData = XLSX.utils.sheet_to_json(worksheet, { header: 1, raw: false, defval: '' }) as string[][];
 
       if (jsonData.length < 2) {
         setError('Planilha vazia ou sem dados válidos.');
@@ -181,7 +184,18 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
       const erroIndex = findColumnIndex(headers, 'erro');
       const incertezaIndex = findColumnIndex(headers, 'incerteza');
       const laboratorioIndex = findColumnIndex(headers, 'laboratorio', 'lab');
-      const certificadoIndex = findColumnIndex(headers, 'certificado', 'cert');
+      const certificadoIndex = findColumnIndex(
+        headers,
+        'certificado',
+        'n certificado',
+        'no certificado',
+        'n° certificado',
+        'nº certificado',
+        'numero certificado',
+        'numerocertificado',
+        'ncertificado',
+        'cert',
+      );
       const observacoesIndex = findColumnIndex(headers, 'observ', 'obs', 'notas');
       const custoIndex = findColumnIndex(headers, 'custo', 'valor', 'preco');
       const resultadoIndex = findColumnIndex(headers, 'resultado', 'conformidade');
@@ -222,14 +236,14 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
         const erro = parseFlexibleNumber(row[erroIndex]);
         const incerteza = parseFlexibleNumber(row[incertezaIndex]);
         const laboratorio = laboratorioIndex !== -1 ? String(row[laboratorioIndex] || '').trim() : undefined;
-        // Certificado: sempre tratado como TEXTO — usa o valor formatado da célula (cell.w)
-        // para preservar zeros à esquerda, pontos, hífens, barras e letras exatamente como na planilha
+        // Certificado: sempre tratado como TEXTO (nunca Number/parseFloat/parseInt).
+        // Usa o valor formatado da planilha (textData) para preservar zeros à esquerda,
+        // pontos, hífens, barras e letras exatamente como informado.
         let certificado: string | undefined;
         if (certificadoIndex !== -1) {
-          const cell = worksheet[XLSX.utils.encode_cell({ r: i, c: certificadoIndex })];
-          if (cell && cell.v !== undefined && cell.v !== null) {
-            certificado = String(cell.w ?? cell.v).trim() || undefined;
-          }
+          const textValue = String(textData[i]?.[certificadoIndex] ?? '').trim();
+          const rawValue = row[certificadoIndex] == null ? '' : String(row[certificadoIndex]).trim();
+          certificado = (textValue || rawValue) || undefined;
         }
         const observacoes = observacoesIndex !== -1 ? String(row[observacoesIndex] || '').trim() : undefined;
         const custo = custoIndex !== -1 ? parseFlexibleNumber(row[custoIndex]) : undefined;
@@ -639,6 +653,7 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
                           <TableHead className="w-12 whitespace-nowrap">Linha</TableHead>
                           <TableHead className="w-12 whitespace-nowrap">Status</TableHead>
                           <TableHead className="whitespace-nowrap">Código</TableHead>
+                          <TableHead className="whitespace-nowrap">N° Certificado</TableHead>
                           <TableHead className="whitespace-nowrap">Data Cal.</TableHead>
                           <TableHead className="whitespace-nowrap">Vencimento</TableHead>
                           <TableHead className="text-right whitespace-nowrap">Erro</TableHead>
@@ -646,7 +661,6 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
                           <TableHead className="text-right whitespace-nowrap">EMA</TableHead>
                           <TableHead className="whitespace-nowrap">Resultado</TableHead>
                           <TableHead className="whitespace-nowrap">Laboratório</TableHead>
-                          <TableHead className="whitespace-nowrap">Certificado</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -666,6 +680,9 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
                                   <span className="text-xs text-muted-foreground whitespace-nowrap">{item.instrumentoNome}</span>
                                 )}
                               </div>
+                            </TableCell>
+                            <TableCell className="text-sm font-mono whitespace-nowrap">
+                              {item.certificado ? item.certificado : <span className="text-muted-foreground">-</span>}
                             </TableCell>
                             <TableCell className="text-sm whitespace-nowrap">
                               {item.dataCalibracao ? formatDate(item.dataCalibracao) : '-'}
@@ -707,7 +724,6 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
                               )}
                             </TableCell>
                             <TableCell className="text-sm whitespace-nowrap">{item.laboratorio || '-'}</TableCell>
-                            <TableCell className="text-sm font-mono whitespace-nowrap">{item.certificado || '-'}</TableCell>
                           </TableRow>
                         ))}
                       </TableBody>
