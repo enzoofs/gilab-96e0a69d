@@ -19,6 +19,7 @@ import {
 } from '@/lib/storage';
 import { markBackupOutdated } from '@/lib/backupStatus';
 import { calculateConformity, calculateExpirationDate, buildCriterioMesaSnapshot } from '@/lib/calibration';
+import { mapCalibrationColumns, readFormattedCell } from '@/lib/calibrationImportMapping';
 import { getConfig } from '@/lib/storage';
 import type { Calibration, CalibrationResult } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
@@ -144,12 +145,6 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
     }
   };
 
-  const findColumnIndex = (headers: string[], ...keywords: string[]): number => {
-    return headers.findIndex(h => 
-      keywords.some(kw => h.includes(kw))
-    );
-  };
-
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -164,42 +159,27 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
       const sheetName = workbook.SheetNames[0];
       const worksheet = workbook.Sheets[sheetName];
       const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 }) as unknown[][];
-      // Versão em TEXTO de todas as células (raw:false usa o valor formatado da planilha).
-      // Usada para campos que devem sempre ser string, como o N° Certificado.
-      const textData = XLSX.utils.sheet_to_json(worksheet, { header: 1, raw: false, defval: '' }) as string[][];
-
       if (jsonData.length < 2) {
         setError('Planilha vazia ou sem dados válidos.');
         setIsLoading(false);
         return;
       }
 
-      const headers = (jsonData[0] as string[]).map(h => 
-        normalizeForMatch(String(h || ''))
-      );
-
-      // Find column indexes (EMA e datavencimento são ignorados — calculados automaticamente)
-      const codigoIndex = findColumnIndex(headers, 'codigo', 'tag', 'instrumento');
-      const dataCalibracaoIndex = findColumnIndex(headers, 'datacalibracao', 'data calibracao', 'data');
-      const erroIndex = findColumnIndex(headers, 'erro');
-      const incertezaIndex = findColumnIndex(headers, 'incerteza');
-      const laboratorioIndex = findColumnIndex(headers, 'laboratorio', 'lab');
-      const certificadoIndex = findColumnIndex(
-        headers,
-        'certificado',
-        'n certificado',
-        'no certificado',
-        'n° certificado',
-        'nº certificado',
-        'numero certificado',
-        'numerocertificado',
-        'ncertificado',
-        'cert',
-      );
-      const observacoesIndex = findColumnIndex(headers, 'observ', 'obs', 'notas');
-      const custoIndex = findColumnIndex(headers, 'custo', 'valor', 'preco');
-      const resultadoIndex = findColumnIndex(headers, 'resultado', 'conformidade');
-      const responsavelIndex = findColumnIndex(headers, 'responsavel', 'resp');
+      // Cada campo é associado exclusivamente pelo nome normalizado do cabeçalho.
+      // EMA e vencimento continuam ignorados, pois são calculados automaticamente.
+      const columnMap = mapCalibrationColumns(jsonData[0]);
+      const {
+        codigo: codigoIndex,
+        dataCalibracao: dataCalibracaoIndex,
+        erro: erroIndex,
+        incerteza: incertezaIndex,
+        laboratorio: laboratorioIndex,
+        certificado: certificadoIndex,
+        observacoes: observacoesIndex,
+        custo: custoIndex,
+        resultado: resultadoIndex,
+        responsavel: responsavelIndex,
+      } = columnMap;
 
       // Validate required columns
       const missingCols: string[] = [];
@@ -236,15 +216,9 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
         const erro = parseFlexibleNumber(row[erroIndex]);
         const incerteza = parseFlexibleNumber(row[incertezaIndex]);
         const laboratorio = laboratorioIndex !== -1 ? String(row[laboratorioIndex] || '').trim() : undefined;
-        // Certificado: sempre tratado como TEXTO (nunca Number/parseFloat/parseInt).
-        // Usa o valor formatado da planilha (textData) para preservar zeros à esquerda,
-        // pontos, hífens, barras e letras exatamente como informado.
-        let certificado: string | undefined;
-        if (certificadoIndex !== -1) {
-          const textValue = String(textData[i]?.[certificadoIndex] ?? '').trim();
-          const rawValue = row[certificadoIndex] == null ? '' : String(row[certificadoIndex]).trim();
-          certificado = (textValue || rawValue) || undefined;
-        }
+        // Lê diretamente a célula situada sob o cabeçalho de certificado. Assim, o valor
+        // formatado exibido no preview é exatamente o mesmo texto salvo na calibração.
+        const certificado = readFormattedCell(worksheet, i, certificadoIndex) || undefined;
         const observacoes = observacoesIndex !== -1 ? String(row[observacoesIndex] || '').trim() : undefined;
         const custo = custoIndex !== -1 ? parseFlexibleNumber(row[custoIndex]) : undefined;
         const resultadoOriginal = resultadoIndex !== -1 ? String(row[resultadoIndex] || '').trim().toLowerCase() : undefined;
