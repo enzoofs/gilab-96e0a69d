@@ -653,6 +653,7 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
                           <TableHead className="w-12 whitespace-nowrap">Linha</TableHead>
                           <TableHead className="w-12 whitespace-nowrap">Status</TableHead>
                           <TableHead className="whitespace-nowrap">Código</TableHead>
+                          <TableHead className="whitespace-nowrap">N° Certificado</TableHead>
                           <TableHead className="whitespace-nowrap">Data Cal.</TableHead>
                           <TableHead className="whitespace-nowrap">Vencimento</TableHead>
                           <TableHead className="text-right whitespace-nowrap">Erro</TableHead>
@@ -660,7 +661,6 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
                           <TableHead className="text-right whitespace-nowrap">EMA</TableHead>
                           <TableHead className="whitespace-nowrap">Resultado</TableHead>
                           <TableHead className="whitespace-nowrap">Laboratório</TableHead>
-                          <TableHead className="whitespace-nowrap">Certificado</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
