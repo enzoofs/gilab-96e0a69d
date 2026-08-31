@@ -222,7 +222,15 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
         const erro = parseFlexibleNumber(row[erroIndex]);
         const incerteza = parseFlexibleNumber(row[incertezaIndex]);
         const laboratorio = laboratorioIndex !== -1 ? String(row[laboratorioIndex] || '').trim() : undefined;
-        const certificado = certificadoIndex !== -1 ? String(row[certificadoIndex] || '').trim() : undefined;
+        // Certificado: sempre tratado como TEXTO — usa o valor formatado da célula (cell.w)
+        // para preservar zeros à esquerda, pontos, hífens, barras e letras exatamente como na planilha
+        let certificado: string | undefined;
+        if (certificadoIndex !== -1) {
+          const cell = worksheet[XLSX.utils.encode_cell({ r: i, c: certificadoIndex })];
+          if (cell && cell.v !== undefined && cell.v !== null) {
+            certificado = String(cell.w ?? cell.v).trim() || undefined;
+          }
+        }
         const observacoes = observacoesIndex !== -1 ? String(row[observacoesIndex] || '').trim() : undefined;
         const custo = custoIndex !== -1 ? parseFlexibleNumber(row[custoIndex]) : undefined;
         const resultadoOriginal = resultadoIndex !== -1 ? String(row[resultadoIndex] || '').trim().toLowerCase() : undefined;
