@@ -681,6 +681,9 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
                                 )}
                               </div>
                             </TableCell>
+                            <TableCell className="text-sm font-mono whitespace-nowrap">
+                              {item.certificado ? item.certificado : <span className="text-muted-foreground">-</span>}
+                            </TableCell>
                             <TableCell className="text-sm whitespace-nowrap">
                               {item.dataCalibracao ? formatDate(item.dataCalibracao) : '-'}
                             </TableCell>
