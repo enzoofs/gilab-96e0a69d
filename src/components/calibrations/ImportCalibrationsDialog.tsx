@@ -724,7 +724,6 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
                               )}
                             </TableCell>
                             <TableCell className="text-sm whitespace-nowrap">{item.laboratorio || '-'}</TableCell>
-                            <TableCell className="text-sm font-mono whitespace-nowrap">{item.certificado || '-'}</TableCell>
                           </TableRow>
                         ))}
                       </TableBody>
