@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Instrument, Location } from '@/types';
-import { applyPostCalibrationUpdate, LAB_LIVRE_NOME } from '@/lib/postCalibration';
+import { applyPostCalibrationUpdate } from '@/lib/postCalibration';
 import { getInstrumentById, getLocations, saveInstruments, saveLocations } from '@/lib/storage';
 
 const makeInstrument = (status: Instrument['status'], localAtualId?: string): Instrument => ({
