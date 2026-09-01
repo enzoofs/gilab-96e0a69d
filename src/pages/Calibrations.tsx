@@ -13,6 +13,7 @@ import {
   getInstrumentTypeById
 } from '@/lib/storage';
 import { markBackupOutdated } from '@/lib/backupStatus';
+import { applyPostCalibrationUpdate, LAB_LIVRE_NOME } from '@/lib/postCalibration';
 import { calculateConformity, CALIBRATION_STATUS_CONFIG, getCalibrationStatus, calculateExpirationDate, isMesaInspecao, parseFaixaNumeric, calculateCriterioMesa, evaluateCriterioMesa, buildCriterioMesaSnapshot, getCriterioMesaForDisplay } from '@/lib/calibration';
 import { getConfig } from '@/lib/storage';
 import type { Instrument, Calibration, CalibrationResult } from '@/types';
