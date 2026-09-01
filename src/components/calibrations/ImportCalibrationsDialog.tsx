@@ -18,6 +18,7 @@ import {
   getCalibrations
 } from '@/lib/storage';
 import { markBackupOutdated } from '@/lib/backupStatus';
+import { applyPostCalibrationUpdate } from '@/lib/postCalibration';
 import { calculateConformity, calculateExpirationDate, buildCriterioMesaSnapshot } from '@/lib/calibration';
 import { mapCalibrationColumns, readFormattedCell } from '@/lib/calibrationImportMapping';
 import { getConfig } from '@/lib/storage';
@@ -377,15 +378,20 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
 
     const saveResult = addCalibrationsBatch(calibrationsToSave);
 
-    for (const item of validData) {
-      const instrument = getInstrumentById(item.instrumentoId!);
-      addLog(
-        'calibracao_registrada', 
-        `Calibração do instrumento "${instrument?.tag}" importada via planilha - Resultado: ${item.resultadoCalculado}`,
-        user.nome, 
-        user.id, 
-        item.instrumentoId
-      );
+    // Só atualiza status/local depois de confirmar que todas as calibrações
+    // preparadas foram persistidas com sucesso.
+    if (saveResult.saved > 0) {
+      for (const calibration of calibrationsToSave.slice(0, saveResult.saved)) {
+        const instrument = getInstrumentById(calibration.instrumentoId);
+        addLog(
+          'calibracao_registrada',
+          `Calibração do instrumento "${instrument?.tag}" importada via planilha - Resultado: ${calibration.resultado}`,
+          user.nome,
+          user.id,
+          calibration.instrumentoId
+        );
+        applyPostCalibrationUpdate(calibration.instrumentoId, { id: user.id, nome: user.nome });
+      }
     }
 
     markBackupOutdated();
