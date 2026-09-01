@@ -54,7 +54,7 @@ describe('atualização após registro de calibração', () => {
     expect(result.localAlterado).toBe(true);
     expect(getInstrumentById('instrument-1')?.status).toBe('disponivel');
     expect(getInstrumentById('instrument-1')?.localAtualId).toBe(existingLab.id);
-    expect(getInstrumentById('instrument-1')?.localizacao).toBe(LAB_LIVRE_NOME);
+    expect(getInstrumentById('instrument-1')?.localizacao).toBe(existingLab.nome);
     expect(locationsAfterFirstUpdate).toHaveLength(1);
     expect(getLocations()).toHaveLength(1);
   });
