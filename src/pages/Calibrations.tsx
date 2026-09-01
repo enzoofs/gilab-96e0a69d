@@ -312,8 +312,16 @@ export default function CalibrationsPage() {
       };
       addCalibration(newCalibration);
       addLog('calibracao_registrada', `Calibração do instrumento "${instrument?.tag}" registrada - Vencimento: ${format(dataVencimento, 'dd/MM/yyyy')} - Resultado: ${resultado === 'conforme' ? 'Conforme' : 'Não conforme'}`, user?.nome || '', user?.id || '', formData.instrumentoId);
+      const posCal = applyPostCalibrationUpdate(formData.instrumentoId, { id: user?.id, nome: user?.nome });
       markBackupOutdated();
       toast.success('Calibração registrada com sucesso!');
+      if (posCal.changed) {
+        toast.info(
+          posCal.localAlterado
+            ? `Status atualizado para Disponível e local definido como ${LAB_LIVRE_NOME}.`
+            : 'Status atualizado para Disponível.'
+        );
+      }
     }
 
     setIsDialogOpen(false);
