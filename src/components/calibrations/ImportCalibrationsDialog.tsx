@@ -378,15 +378,20 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
 
     const saveResult = addCalibrationsBatch(calibrationsToSave);
 
-    for (const item of validData) {
-      const instrument = getInstrumentById(item.instrumentoId!);
-      addLog(
-        'calibracao_registrada', 
-        `Calibração do instrumento "${instrument?.tag}" importada via planilha - Resultado: ${item.resultadoCalculado}`,
-        user.nome, 
-        user.id, 
-        item.instrumentoId
-      );
+    // Só atualiza status/local depois de confirmar que todas as calibrações
+    // preparadas foram persistidas com sucesso.
+    if (saveResult.saved === saveResult.total) {
+      for (const calibration of calibrationsToSave) {
+        const instrument = getInstrumentById(calibration.instrumentoId);
+        addLog(
+          'calibracao_registrada',
+          `Calibração do instrumento "${instrument?.tag}" importada via planilha - Resultado: ${calibration.resultado}`,
+          user.nome,
+          user.id,
+          calibration.instrumentoId
+        );
+        applyPostCalibrationUpdate(calibration.instrumentoId, { id: user.id, nome: user.nome });
+      }
     }
 
     markBackupOutdated();
