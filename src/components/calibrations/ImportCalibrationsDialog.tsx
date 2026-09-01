@@ -380,8 +380,8 @@ export default function ImportCalibrationsDialog({ open, onOpenChange, onSuccess
 
     // Só atualiza status/local depois de confirmar que todas as calibrações
     // preparadas foram persistidas com sucesso.
-    if (saveResult.saved === saveResult.total) {
-      for (const calibration of calibrationsToSave) {
+    if (saveResult.saved > 0) {
+      for (const calibration of calibrationsToSave.slice(0, saveResult.saved)) {
         const instrument = getInstrumentById(calibration.instrumentoId);
         addLog(
           'calibracao_registrada',
