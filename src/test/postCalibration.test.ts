@@ -73,4 +73,17 @@ describe('atualização após registro de calibração', () => {
       expect(getLocations()).toHaveLength(0);
     },
   );
+
+  it.each<Instrument['categoriaItem']>(['balanca', 'maquina'])(
+    'não altera status nem local de %s',
+    categoria => {
+      saveInstruments([{ ...makeInstrument('em_uso', 'lab-x'), categoriaItem: categoria }]);
+      const result = applyPostCalibrationUpdate('instrument-1');
+      const instrument = getInstrumentById('instrument-1');
+      expect(result.changed).toBe(false);
+      expect(instrument?.status).toBe('em_uso');
+      expect(instrument?.localAtualId).toBe('lab-x');
+      expect(getLocations()).toHaveLength(0);
+    },
+  );
 });
