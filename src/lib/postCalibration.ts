@@ -65,6 +65,12 @@ export function applyPostCalibrationUpdate(
   if (!instrument) return { changed: false };
 
   const statusAnterior = instrument.status;
+
+  // Balanças e Aferições de Máquinas: calibração apenas renova validade — status/local inalterados
+  const categoria = instrument.categoriaItem || 'instrumento';
+  if (categoria !== 'instrumento' && categoria !== 'amperimetro') {
+    return { changed: false, statusAnterior };
+  }
   if (statusAnterior !== 'calibracao' && statusAnterior !== 'em_uso') {
     return { changed: false, statusAnterior };
   }

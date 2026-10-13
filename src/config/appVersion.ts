@@ -2,11 +2,12 @@
 // Atualizar aqui a cada release
 
 export const APP_NAME = "SGI Metrologia";
-export const APP_VERSION = "1.9.9";
-export const BUILD_DATE = "2026-09-01";
+export const APP_VERSION = "2.0.0";
+export const BUILD_DATE = "2026-10-13";
 
 // Changelog das últimas versões (máximo 5 itens)
 export const CHANGELOG = [
+  "2.0.0 - Calibrações: atualização automática de status/local restrita a Instrumentos e Amperímetros (Balanças e Máquinas permanecem inalteradas)",
   "1.9.9 - Calibrações: atualização automática do status e local do item após registro manual ou importação", 
   "1.9.8 - Importação de Calibrações: correção do mapeamento por cabeçalho para impedir deslocamento entre Certificado, Incerteza e demais campos",
   "1.9.7 - Importação de Calibrações: coluna 'N° Certificado' visível no preview, mapeamento ampliado de cabeçalhos e leitura sempre como texto (valor idêntico ao salvo)",
